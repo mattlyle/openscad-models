@@ -35,7 +35,8 @@ esp32_pin_pitch = 2.54;
 // measured from the usb end of the board to the center of the first pad
 esp32_first_pin_y = 3.0;
 
-cord_x = 9.1;
+// width of the cutout through the side wall for the usb cord, in the base and in the top
+usb_cord_x = 10.1;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // settings
@@ -445,12 +446,12 @@ module ScaleBase( scale_r, label, use_cord_clips )
 
         // cut out the cord
         translate([
-            -cord_x / 2,
+            -usb_cord_x / 2,
             -scale_r - wall_width,
             base_lid_z
             ])
             cube([
-                cord_x,
+                usb_cord_x,
                 wall_width * 2,
                 base_z - base_lid_z + DIFFERENCE_CLEARANCE
                 ]);
@@ -623,12 +624,12 @@ module ScaleTop( scale_r, label )
 
         // cut out the cord, starting outside the skirt so nothing is left of it
         translate([
-            -cord_x / 2,
+            -usb_cord_x / 2,
             -scale_r - wall_width * 2 - top_bottom_fit_clearance - DIFFERENCE_CLEARANCE,
             top_lid_z
             ])
             cube([
-                cord_x,
+                usb_cord_x,
                 wall_width * 2 + DIFFERENCE_CLEARANCE,
                 top_z - top_lid_z + DIFFERENCE_CLEARANCE
                 ]);
