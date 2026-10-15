@@ -115,8 +115,8 @@ alignment_cord_hook_r = 65;
 // how wide the cord hooks are, along the cord
 cord_hook_width = 4;
 
-// space between the two cord hooks to the left of the weight module holder
-left_cord_hook_pair_gap = 2;
+// space between the tips of the arms of each pair of cord hooks beside the weight module holder
+side_cord_hook_gap = 2;
 
 weight_module_offset_z = 1.0;
 
@@ -512,16 +512,17 @@ module ScaleBase( scale_r, label, use_cord_clips )
             rotate([ 0, 0, -side * 90 ])
                 _CordHook();
 
-    // two cord hooks to the left of the weight module holder, standing up and down, one with its
-    // opening at the bottom and the other at the top. the cord runs through them side to side,
-    // level with the middle of the holder
-    translate([
-        -( weight_module_holder_x / 2 + weight_module_cord_clip_gap ),
-        0,
-        base_lid_z - DIFFERENCE_CLEARANCE
-        ])
-        rotate([ 0, 0, 90 ])
-            _CordHookPair();
+    // a pair of cord hooks to the left and to the right of the weight module holder, standing on
+    // either side of the cord. the cord runs through them side to side, level with the middle of
+    // the holder
+    for( side = [ -1, 1 ] )
+        translate([
+            side * ( weight_module_holder_x / 2 + weight_module_cord_clip_gap ),
+            0,
+            base_lid_z - DIFFERENCE_CLEARANCE
+            ])
+            rotate([ 0, 0, -side * 90 ])
+                _FacingCordHooks();
 
     // cord hooks just inside the alignment guides, with their openings toward the center
     for( i = alignment_guide_angle_list )
@@ -776,19 +777,19 @@ module _CordHook()
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-// two cord hooks at the size used on the scale, the second turned around, with the gap between them
-module _CordHookPair()
+// two cord hooks on either side of the cord, with their arms reaching toward each other and a gap
+// between the tips. the cord runs along y, centered on x
+module _FacingCordHooks()
 {
-    CordHookPair(
-        cord_width = load_cell_wire_hook_x,
-        cord_z = weight_module_cord_hook_z,
-        wall_thickness = load_cell_wall_width,
-        length = cord_hook_width,
-        spacing = left_cord_hook_pair_gap,
-        show_preview = false,
-        clearance = cord_clip_clearance,
-        arm_extra = cord_hook_arm_extra
-        );
+    for( angle = [ 0, 180 ] )
+        translate([ 0, angle / 180 * cord_hook_width, 0 ])
+            rotate([ 0, 0, angle ])
+                translate([
+                    side_cord_hook_gap / 2 + cord_hook_inner_x + cord_hook_arm_extra,
+                    0,
+                    0
+                    ])
+                    _CordHook();
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
