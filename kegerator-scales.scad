@@ -22,10 +22,6 @@ weight_module_pcb_z = 1.7;
 // width of the strip along the left and right sides of the board that has the solder pads
 weight_module_pads_x = 6.7;
 
-// large ESP32
-// esp32_x = 28.3;
-// esp32_y = 51.5;
-// esp32_z = 12.6;
 esp32_x = 17.9;
 esp32_y = 21.2;
 esp32_z = 3.5;
