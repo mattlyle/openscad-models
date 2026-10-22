@@ -2,12 +2,10 @@ include <../modules/gridfinity-base.scad>
 
 include <../modules/rounded-cube.scad>
 include <../modules/triangular-prism.scad>
-// include <../modules/text-label.scad>
+include <../modules/utils.scad>
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // measurements
-
-// TODO: should add a little bin for cable management in the back?
 
 multimeter_main_body_x = 92.0;
 multimeter_main_body_y = 43.0;
@@ -16,7 +14,7 @@ multimeter_main_body_z = 195.0;
 multimeter_main_body_back_z = 115.0;
 multimeter_main_body_front_z = 55.0;
 multimeter_main_body_front_sides_x = 11.0;
-multimeter_main_body_angle = 15.0; // TODO: maybe only 10 degrees, not 15
+multimeter_main_body_angle = 15.0;
 
 multimeter_probe_tip_r = 2.1 / 2;
 multimeter_probe_tip_length = 16;
@@ -30,7 +28,7 @@ multimeter_probe_handle_length = 19.0;
 render_mode = "preview";
 // render_mode = "print-bin";
 
-cup_x = 3; // in grid cells
+cup_x = 4; // in grid cells
 cup_y = 2; // in grid cells
 cup_z = 1;
 
@@ -53,6 +51,10 @@ cord_post_z = 150.0;
 cord_hook_angle = 45;
 cord_hook_length = 40.0;
 
+// the open bin in the right most cell, measured from its floor up to the open top
+side_bin_inside_z = 90.0;
+side_bin_wall_width = 2.0;
+
 // preview color for the parts added back onto the holder
 holder_supports_color = [ 0.4, 0, 0 ];
 
@@ -61,7 +63,13 @@ holder_supports_color = [ 0.4, 0, 0 ];
 
 $fn = $preview ? 32 : 128;
 
+base_x = CalculateGridfinitySize( cup_x );
+base_y = CalculateGridfinitySize( cup_y );
+
 holder_z = cup_z * 42.0;
+
+side_bin_x = CalculateGridfinitySize( 1 );
+side_bin_floor_z = GRIDFINITY_BASE_Z + GRIDFINITY_BASE_Z_SUGGESTED_CLEARANCE;
 
 back_width = multimeter_main_body_x
     + multimeter_back_sides_width * 2
@@ -112,13 +120,41 @@ module MultimeterHolder()
     {
         difference()
         {
-            GridfinityBase(
-                cup_x,
-                cup_y,
-                holder_z - GRIDFINITY_BASE_Z,
-                round_top = true,
-                center = false
-                );
+            union()
+            {
+                GridfinityBase(
+                    cup_x,
+                    cup_y,
+                    holder_z - GRIDFINITY_BASE_Z,
+                    round_top = true,
+                    center = false
+                    );
+
+                // the side bin's walls carry on up above the rest of the bin
+                translate([ base_x - side_bin_x, 0, GRIDFINITY_BASE_Z ])
+                    RoundedCube(
+                        x = side_bin_x,
+                        y = base_y,
+                        z = side_bin_floor_z + side_bin_inside_z - GRIDFINITY_BASE_Z,
+                        r = GRIDFINITY_ROUNDING_R,
+                        round_top = false,
+                        round_bottom = false
+                        );
+            }
+
+            // empty out the side bin
+            translate([
+                base_x - side_bin_x + side_bin_wall_width,
+                side_bin_wall_width,
+                side_bin_floor_z
+                ])
+                RoundedCube(
+                    x = side_bin_x - side_bin_wall_width * 2,
+                    y = base_y - side_bin_wall_width * 2,
+                    z = side_bin_inside_z + DIFFERENCE_CLEARANCE,
+                    r = GRIDFINITY_ROUNDING_R - side_bin_wall_width,
+                    round_top = false
+                    );
 
             // remove the section for the main body
             translate([ multimeter_main_body_offset_x - multimeter_back_sides_width - multimeter_back_clearance, multimeter_main_body_offset_y - multimeter_back_clearance * 2 - multimeter_back_sides_width, offset_z + back_depth * sin( multimeter_main_body_angle ) - multimeter_back_sides_width ])
@@ -201,7 +237,7 @@ module _CordHookPost()
         + GRIDFINITY_ROUNDING_R;
 
     // shares the bin's back left corner, so the bin's walls carry on straight up
-    translate([ 0, CalculateGridfinitySize( cup_y ) - cord_post_y, GRIDFINITY_BASE_Z ])
+    translate([ 0, base_y - cord_post_y, GRIDFINITY_BASE_Z ])
     {
         RoundedCube(
             x = cord_post_x,
