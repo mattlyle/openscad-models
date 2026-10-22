@@ -1,6 +1,5 @@
-include <../modules/gridfinity-extended.scad>
+include <../modules/gridfinity-base.scad>
 
-include <../modules/rounded-cube.scad>
 include <../modules/triangular-prism.scad>
 // include <../modules/text-label.scad>
 
@@ -42,9 +41,6 @@ multimeter_probe_1_offset_y = 14;
 multimeter_probe_2_offset_y = 36;
 multimeter_probe_clearance = 1.0;
 
-corner_rounding_r = 3.7;
-holder_clearance = 0.15;
-
 // preview color for the parts added back onto the holder
 holder_supports_color = [ 0.4, 0, 0 ];
 
@@ -53,18 +49,12 @@ holder_supports_color = [ 0.4, 0, 0 ];
 
 $fn = $preview ? 32 : 128;
 
-base_x = cup_x * 42.0;
-base_y = cup_y * 42.0;
-base_z = 7.0;
-
-holder_x = base_x - holder_clearance * 2;
-holder_y = base_y - holder_clearance * 2;
 holder_z = cup_z * 42.0;
 
 multimeter_main_body_offset_x = 25;
 multimeter_main_body_offset_y = 3;
 
-offset_z = base_z + multimeter_back_sides_width + 0.4;
+offset_z = GRIDFINITY_BASE_Z + GRIDFINITY_BASE_Z_SUGGESTED_CLEARANCE + multimeter_back_sides_width;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // models
@@ -93,9 +83,6 @@ else
 
 module MultimeterHolder()
 {
-    // base
-    GridfinityFilledCup( cup_x, cup_y, cup_z );
-
     back_width = multimeter_main_body_x + multimeter_back_sides_width * 2 + multimeter_back_clearance * 2;
     back_depth = multimeter_main_body_y + multimeter_back_sides_width * 2 + multimeter_back_clearance * 2;
 
@@ -103,15 +90,13 @@ module MultimeterHolder()
     {
         difference()
         {
-            translate([ holder_clearance, holder_clearance, 0 ])
-                RoundedCube(
-                    holder_x,
-                    holder_y,
-                    holder_z,
-                    r = corner_rounding_r );
-
-            // cut off the area the gridfinity base covers
-            cube([ base_x, base_y, base_z ]);
+            GridfinityBase(
+                cup_x,
+                cup_y,
+                holder_z - GRIDFINITY_BASE_Z,
+                round_top = true,
+                center = false
+                );
 
             // remove the section for the main body
             translate([ multimeter_main_body_offset_x - multimeter_back_sides_width - multimeter_back_clearance, multimeter_main_body_offset_y - multimeter_back_clearance * 2 - multimeter_back_sides_width, offset_z + back_depth * sin( multimeter_main_body_angle ) - multimeter_back_sides_width ])
