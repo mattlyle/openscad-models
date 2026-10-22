@@ -279,11 +279,12 @@ module _HotAirGunBins()
                 hot_air_gun_cup_z + DIFFERENCE_CLEARANCE
                 );
 
-        // the right wall is as thick as the divider, so the cut stops short of it
-        translate([ square_bin_offset_x + wall_width, wall_width, wall_width ])
+        // the divider, the right wall and the back plate are the square bin's sides, so the cut
+        // runs right up to the divider, stops short of the right wall, and goes out the back
+        translate([ square_bin_offset_x, wall_width, wall_width ])
             cube([
-                square_bin_size_vector.x - wall_width - divider_x,
-                square_bin_size_vector.y - wall_width * 2,
+                square_bin_size_vector.x - divider_x,
+                square_bin_size_vector.y - wall_width + DIFFERENCE_CLEARANCE,
                 square_bin_front_z - wall_width + DIFFERENCE_CLEARANCE
                 ]);
     }
