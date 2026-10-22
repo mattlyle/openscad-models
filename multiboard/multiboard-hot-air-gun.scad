@@ -10,6 +10,8 @@ hot_air_gun_cup_x = 43.7;
 hot_air_gun_cup_y = 45.2;
 hot_air_gun_cup_z = 52.0;
 
+hot_air_gun_z = 240.0;
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // settings
 
@@ -72,6 +74,12 @@ cup_bin_size_vector = [
     wall_width + hot_air_gun_cup_z
     ];
 
+// the center of the oval cup, in the cup bin
+hot_air_gun_cup_center_vector = [
+    cup_bin_size_vector.x / 2,
+    wall_width + hot_air_gun_cup_y / 2
+    ];
+
 assert(
     cup_bin_size_vector.x >= hot_air_gun_cup_x + wall_width * 2,
     str( "the cup doesn't fit, its bin is only ", cup_bin_size_vector.x, " wide" )
@@ -119,6 +127,8 @@ if( render_mode == "preview" )
         HotAirGunHolder();
 
         HotAirGunLabel();
+
+        HotAirGunPreview();
     }
 }
 else if( render_mode == "print-holder" )
@@ -219,6 +229,24 @@ module HotAirGunLabel( is_cutout = false )
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+// the gun stood in its cup, as an oval the size of the cup; it lifts off the floor it rests on
+// so it doesn't fight with it in the preview
+module HotAirGunPreview()
+{
+    translate([
+        hot_air_gun_cup_center_vector.x,
+        hot_air_gun_cup_center_vector.y,
+        wall_width + DIFFERENCE_CLEARANCE
+        ])
+        % EllipticalPrism(
+            hot_air_gun_cup_x,
+            hot_air_gun_cup_y,
+            hot_air_gun_z
+            );
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 // centered on the origin, standing proud of the top so the cut has no coplanar surface
 module _VersionLabel()
 {
@@ -276,8 +304,8 @@ module _HotAirGunBins()
 module _HotAirGunCupCutout()
 {
     translate([
-        cup_bin_size_vector.x / 2,
-        wall_width + hot_air_gun_cup_y / 2,
+        hot_air_gun_cup_center_vector.x,
+        hot_air_gun_cup_center_vector.y,
         wall_width
         ])
         EllipticalPrism(
