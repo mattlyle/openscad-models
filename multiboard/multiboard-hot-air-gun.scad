@@ -23,6 +23,9 @@ label_color = "black";
 
 back_cells_z = 4;
 
+// connector slots up the back, by cell: one from 3 down to 2, and one from 1 out the bottom
+back_connector_row_setup_list = [ [ 3, 2 ], [ 1 ] ];
+
 // the gap between the back of the cup and the face of the multiboard back
 hot_air_gun_cup_offset_y = 10.0;
 
@@ -142,7 +145,7 @@ module HotAirGunHolder()
             // against the back of the bins and the board out at the far y
             translate([ 0, cup_bin_size_vector.y + multiboard_connector_back_z, 0 ])
                 rotate([ 90, 0, 0 ])
-                    MultiboardConnectorBackAlt( back_x, back_z );
+                    MultiboardConnectorBackAlt2( back_x, back_z, back_connector_row_setup_list );
 
             _HotAirGunBins();
 
