@@ -175,6 +175,12 @@ module HotAirGunHolder()
                 _HotAirGunWall();
         }
 
+        // the bins are cut here, not in _HotAirGunBins, so the cuts take the walls and the back
+        // plate with them and never end on a face they don't cut
+        _HotAirGunCupCutout();
+
+        _HotAirGunSquareBinCutout();
+
         // remove the inset text
         HotAirGunLabel( is_cutout = true );
 
@@ -234,60 +240,69 @@ module _VersionLabel()
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-// both bins drawn as one block, so the front has no seams for the label to cross; the cup on
-// the left and the square bin on the right are cut down into it, stopping at the floor
+// both bins drawn as one solid block, so the front has no seams for the label to cross; the
+// cup and the square bin are cut out of it in HotAirGunHolder
 //
 // the square bin's half, from the divider over, is raised to bring its front wall up; it
 // starts down inside the block's rounded top edge so the two read as one piece
 module _HotAirGunBins()
 {
-    difference()
-    {
-        union()
-        {
-            RoundedCube(
-                back_x,
-                cup_bin_size_vector.y,
-                cup_bin_size_vector.z,
-                r = multiboard_corner_rounding_r,
-                round_back = false
-                );
+    RoundedCube(
+        back_x,
+        cup_bin_size_vector.y,
+        cup_bin_size_vector.z,
+        r = multiboard_corner_rounding_r,
+        round_back = false
+        );
 
-            translate([
-                cup_bin_size_vector.x,
-                0,
-                square_bin_size_vector.z - multiboard_corner_rounding_r
-                ])
-                RoundedCube(
-                    back_x - cup_bin_size_vector.x,
-                    square_bin_size_vector.y,
-                    square_bin_front_extra_z + multiboard_corner_rounding_r,
-                    r = multiboard_corner_rounding_r,
-                    round_bottom = false,
-                    round_back = false
-                    );
-        }
+    translate([
+        cup_bin_size_vector.x,
+        0,
+        square_bin_size_vector.z - multiboard_corner_rounding_r
+        ])
+        RoundedCube(
+            back_x - cup_bin_size_vector.x,
+            square_bin_size_vector.y,
+            square_bin_front_extra_z + multiboard_corner_rounding_r,
+            r = multiboard_corner_rounding_r,
+            round_bottom = false,
+            round_back = false
+            );
+}
 
-        translate([
-            cup_bin_size_vector.x / 2,
-            wall_width + hot_air_gun_cup_y / 2,
-            wall_width
-            ])
-            EllipticalPrism(
-                hot_air_gun_cup_x,
-                hot_air_gun_cup_y,
-                hot_air_gun_cup_z + DIFFERENCE_CLEARANCE
-                );
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-        // the divider, the right wall and the back plate are the square bin's sides, so the cut
-        // runs right up to the divider, stops short of the right wall, and goes out the back
-        translate([ square_bin_offset_x, wall_width, wall_width ])
-            cube([
-                square_bin_size_vector.x - divider_x,
-                square_bin_size_vector.y - wall_width + DIFFERENCE_CLEARANCE,
-                square_bin_front_z - wall_width + DIFFERENCE_CLEARANCE
-                ]);
-    }
+// the oval cup, cut down into the cup bin and stopping at the floor
+module _HotAirGunCupCutout()
+{
+    translate([
+        cup_bin_size_vector.x / 2,
+        wall_width + hot_air_gun_cup_y / 2,
+        wall_width
+        ])
+        EllipticalPrism(
+            hot_air_gun_cup_x,
+            hot_air_gun_cup_y,
+            hot_air_gun_cup_z + DIFFERENCE_CLEARANCE
+            );
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// the square bin, cut down to the floor; the divider, the right wall and the back plate are its
+// sides, so it runs into each of them, and out the top, by the clearance
+module _HotAirGunSquareBinCutout()
+{
+    translate([
+        square_bin_offset_x - DIFFERENCE_CLEARANCE,
+        wall_width,
+        wall_width
+        ])
+        cube([
+            square_bin_size_vector.x - divider_x + DIFFERENCE_CLEARANCE * 2,
+            square_bin_size_vector.y - wall_width + DIFFERENCE_CLEARANCE,
+            square_bin_front_z - wall_width + DIFFERENCE_CLEARANCE
+            ]);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
