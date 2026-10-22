@@ -56,7 +56,7 @@ version_label_font_size = 5;
 version_label_depth = 0.4;
 
 // THIS IS AUTO UPDATED BY THE BUILD SCRIPT - DO NOT EDIT
-BUILD_SCRIPT_VERSION = "v1";
+BUILD_SCRIPT_VERSION = "v2";
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // calculations
