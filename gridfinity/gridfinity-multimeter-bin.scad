@@ -1,5 +1,6 @@
 include <../modules/gridfinity-base.scad>
 
+include <../modules/rounded-cube.scad>
 include <../modules/triangular-prism.scad>
 // include <../modules/text-label.scad>
 
@@ -40,6 +41,17 @@ multimeter_probe_offset_x = 10;
 multimeter_probe_1_offset_y = 14;
 multimeter_probe_2_offset_y = 36;
 multimeter_probe_clearance = 1.0;
+
+// the cord hook post in the back left corner
+cord_post_x = 10.0;
+cord_post_y = 10.0;
+
+// measured from the bottom of the bin
+cord_post_z = 150.0;
+
+// the arm leans forward off the post to form a V, and its tip ends level with the top of the post
+cord_hook_angle = 45;
+cord_hook_length = 40.0;
 
 // preview color for the parts added back onto the holder
 holder_supports_color = [ 0.4, 0, 0 ];
@@ -131,6 +143,8 @@ module MultimeterHolder()
         }
     }
 
+    _CordHookPost();
+
     // now add all the other parts back
 
     color( holder_supports_color )
@@ -173,6 +187,40 @@ module MultimeterHolder()
                     cube([ multimeter_main_body_front_sides_x + multimeter_back_sides_width + multimeter_back_clearance, multimeter_back_sides_width, multimeter_main_body_front_z ]);
             }
         }
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+module _CordHookPost()
+{
+    // how far the arm's highest point rises above its pivot: the top back corner of the tilted bar,
+    // which is a rounded corner, so measure to its corner sphere's center and add the radius
+    arm_rise_z = ( cord_hook_length - GRIDFINITY_ROUNDING_R ) * cos( cord_hook_angle )
+        + ( cord_post_y / 2 - GRIDFINITY_ROUNDING_R ) * sin( cord_hook_angle )
+        + GRIDFINITY_ROUNDING_R;
+
+    // shares the bin's back left corner, so the bin's walls carry on straight up
+    translate([ 0, CalculateGridfinitySize( cup_y ) - cord_post_y, GRIDFINITY_BASE_Z ])
+    {
+        RoundedCube(
+            x = cord_post_x,
+            y = cord_post_y,
+            z = cord_post_z - GRIDFINITY_BASE_Z,
+            r = GRIDFINITY_ROUNDING_R,
+            round_bottom = false
+            );
+
+        // pivot the arm on the post's center line, low enough that its tip ends level with the top
+        translate([ 0, cord_post_y / 2, cord_post_z - GRIDFINITY_BASE_Z - arm_rise_z ])
+            rotate([ cord_hook_angle, 0, 0 ])
+                translate([ 0, -cord_post_y / 2, 0 ])
+                    RoundedCube(
+                        x = cord_post_x,
+                        y = cord_post_y,
+                        z = cord_hook_length,
+                        r = GRIDFINITY_ROUNDING_R
+                        );
     }
 }
 
