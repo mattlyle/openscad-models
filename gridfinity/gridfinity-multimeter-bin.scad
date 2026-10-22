@@ -51,8 +51,21 @@ $fn = $preview ? 32 : 128;
 
 holder_z = cup_z * 42.0;
 
+back_width = multimeter_main_body_x
+    + multimeter_back_sides_width * 2
+    + multimeter_back_clearance * 2;
+back_depth = multimeter_main_body_y
+    + multimeter_back_sides_width * 2
+    + multimeter_back_clearance * 2;
+
 multimeter_main_body_offset_x = 25;
-multimeter_main_body_offset_y = 3;
+
+// the holder tilts forward, so push it back until the front edge of its bottom is flush with the
+// front of the bin
+multimeter_main_body_offset_y = ( back_depth - multimeter_back_sides_width )
+    * cos( multimeter_main_body_angle )
+    + multimeter_back_sides_width * sin( multimeter_main_body_angle )
+    - multimeter_main_body_y;
 
 offset_z = GRIDFINITY_BASE_Z + GRIDFINITY_BASE_Z_SUGGESTED_CLEARANCE + multimeter_back_sides_width;
 
@@ -83,9 +96,6 @@ else
 
 module MultimeterHolder()
 {
-    back_width = multimeter_main_body_x + multimeter_back_sides_width * 2 + multimeter_back_clearance * 2;
-    back_depth = multimeter_main_body_y + multimeter_back_sides_width * 2 + multimeter_back_clearance * 2;
-
     render()
     {
         difference()
