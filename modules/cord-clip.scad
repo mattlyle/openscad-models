@@ -52,7 +52,8 @@ module CordClip( inner_r, wall_thickness, length, show_preview = true )
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 // a small L-shaped hook that pins a flat cord down against the surface it stands on. the cord runs
-// along y, centered on x, and is pressed in sideways under the arm. the post stands on the +x side
+// along y, centered on x, and is pressed in sideways under the arm. the post stands on the +x side.
+// the arm can be tilted up from the post by arm_angle, so its underside isn't a flat overhang
 module CordHook(
     cord_width,
     cord_z,
@@ -60,19 +61,30 @@ module CordHook(
     length,
     show_preview = true,
     clearance = 0.2,
-    arm_extra = 0
+    arm_extra = 0,
+    arm_angle = 0
     )
 {
     inner_x = cord_width / 2 + clearance;
     arm_z = cord_z + clearance;
+    arm_tip_x = -inner_x - arm_extra;
+    arm_tip_rise = ( inner_x - arm_tip_x ) * tan( arm_angle );
 
     // post
     translate([ inner_x, 0, 0 ])
         cube([ wall_thickness, length, arm_z + wall_thickness ]);
 
-    // arm, reaching across the whole cord, and arm_extra past it
-    translate([ -inner_x - arm_extra, 0, arm_z ])
-        cube([ inner_x * 2 + wall_thickness + arm_extra, length, wall_thickness ]);
+    // arm, reaching across the whole cord, and arm_extra past it, rising from the post by arm_angle
+    translate([ 0, length, 0 ])
+        rotate([ 90, 0, 0 ])
+            linear_extrude( height = length )
+                polygon([
+                    [ inner_x + wall_thickness, arm_z ],
+                    [ inner_x, arm_z ],
+                    [ arm_tip_x, arm_z + arm_tip_rise ],
+                    [ arm_tip_x, arm_z + arm_tip_rise + wall_thickness ],
+                    [ inner_x + wall_thickness, arm_z + wall_thickness ]
+                    ]);
 
     if( show_preview )
         _CordPreview( cord_width, cord_z, length, length / 2 );
@@ -89,15 +101,25 @@ module CordHookPair(
     spacing,
     show_preview = true,
     clearance = 0.2,
-    arm_extra = 0
+    arm_extra = 0,
+    arm_angle = 0
     )
 {
-    CordHook( cord_width, cord_z, wall_thickness, length, false, clearance, arm_extra );
+    CordHook( cord_width, cord_z, wall_thickness, length, false, clearance, arm_extra, arm_angle );
 
     translate([ 0, length + spacing + length / 2, 0 ])
         rotate([ 0, 0, 180 ])
             translate([ 0, -length / 2, 0 ])
-                CordHook( cord_width, cord_z, wall_thickness, length, false, clearance, arm_extra );
+                CordHook(
+                    cord_width,
+                    cord_z,
+                    wall_thickness,
+                    length,
+                    false,
+                    clearance,
+                    arm_extra,
+                    arm_angle
+                    );
 
     if( show_preview )
         _CordPreview( cord_width, cord_z, length * 2 + spacing, ( length * 2 + spacing ) / 2 );

@@ -109,6 +109,9 @@ cord_clip_clearance = 0.2;
 // how much farther the arm of a cord hook reaches past the cord
 cord_hook_arm_extra = 1;
 
+// how far the arm of a cord hook is tilted up from its post, so it isn't a flat overhang to print
+cord_hook_arm_angle = 30;
+
 // distance from the center to the outer face of the side wire hooks, just inside the alignment
 // guides
 side_wire_hook_r = 65;
@@ -121,7 +124,7 @@ keg_side_wire_hook_rim_gap = 10.5;
 cord_hook_width = 4;
 
 // space between the tips of the arms of each pair of cord hooks beside the weight module holder
-side_cord_hook_gap = 2;
+side_cord_hook_gap = 4;
 
 weight_module_offset_z = 1.0;
 
@@ -796,7 +799,8 @@ module _CordHook()
         length = cord_hook_width,
         show_preview = false,
         clearance = cord_clip_clearance,
-        arm_extra = cord_hook_arm_extra
+        arm_extra = cord_hook_arm_extra,
+        arm_angle = cord_hook_arm_angle
         );
 }
 
@@ -907,7 +911,8 @@ module _LoadCellHolder( use_cord_clips )
                 load_cell_wall_width,
                 load_cell_wall_width,
                 load_cell_wire_hook_spacing,
-                true
+                true,
+                arm_angle = cord_hook_arm_angle
                 );
     }
 
