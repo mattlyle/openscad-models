@@ -131,6 +131,9 @@ esp32_poke_y = 1.0;
 esp32_wired_pin_list = [ 1, 2 ];
 esp32_pin_cutout_margin = 2.0;
 
+// width of the cutout in the back wall, centered, for the antenna cable
+esp32_antenna_cutout_x = 4.0;
+
 esp32_clip_xy = 3.0;
 esp32_clip_z = 1.8;
 
@@ -1007,6 +1010,18 @@ module _ESP32Holder()
                 cavity_x,
                 esp32_wall_width + DIFFERENCE_CLEARANCE * 2,
                 esp32_wall_z + DIFFERENCE_CLEARANCE * 2
+                ]);
+
+        // open the back, from the board up, so the antenna cable can leave
+        translate([
+            ( esp32_holder_x - esp32_antenna_cutout_x ) / 2,
+            esp32_holder_y - esp32_wall_width - DIFFERENCE_CLEARANCE,
+            esp32_offset_z
+            ])
+            cube([
+                esp32_antenna_cutout_x,
+                esp32_wall_width + DIFFERENCE_CLEARANCE * 2,
+                esp32_wall_z
                 ]);
 
         // open both sides at the pads that get wired, from the board up so the wires can leave
