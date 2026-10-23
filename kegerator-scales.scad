@@ -107,7 +107,11 @@ cord_clip_clearance = 0.2;
 cord_hook_arm_extra = 1;
 
 // distance from the center to the outer face of the cord hooks just inside the alignment guides
-alignment_cord_hook_r = 65;
+side_wire_hook_r = 65;
+
+// the same hooks on the keg scales, but measured in from the rim instead of out from the center, so
+// they follow the rim out when the scale is bigger. this is the CO2 scale's distance from its rim
+keg_side_wire_hook_rim_gap = 10.5;
 
 // how wide the cord hooks are, along the cord
 cord_hook_width = 4;
@@ -432,6 +436,21 @@ module PreviewTestRingRow( scale_r, test_ring_r, label, use_cord_clips )
 
 module ScaleBase( scale_r, label, use_cord_clips )
 {
+    // the keg scales are the ones with cord clips. they hold the cord hooks just inside the
+    // alignment guides in from the rim, with their openings toward the rim. the others hold them
+    // out from the center, with their openings toward it
+    side_wire_hooks_face_rim = use_cord_clips;
+
+    // distance from the center to the outer face of those hooks
+    side_wire_hook_outer_r = side_wire_hooks_face_rim
+        ? scale_r - keg_side_wire_hook_rim_gap
+        : side_wire_hook_r;
+
+    // from the middle of the cord to the outer face of those hooks, which is the tip of the arm
+    // when the opening faces the rim, and the post when it faces the center
+    side_wire_hook_outer_y = cord_hook_inner_x
+        + ( side_wire_hooks_face_rim ? cord_hook_arm_extra : load_cell_wall_width );
+
     difference()
     {
         // full base
@@ -524,15 +543,15 @@ module ScaleBase( scale_r, label, use_cord_clips )
             rotate([ 0, 0, -side * 90 ])
                 _FacingCordHooks();
 
-    // cord hooks just inside the alignment guides, with their openings toward the center
+    // cord hooks just inside the alignment guides
     for( i = alignment_guide_angle_list )
         rotate([ 0, 0, i ])
             translate([
-                cord_hook_width / 2,
-                alignment_cord_hook_r - cord_hook_inner_x - load_cell_wall_width,
+                ( side_wire_hooks_face_rim ? -1 : 1 ) * cord_hook_width / 2,
+                side_wire_hook_outer_r - side_wire_hook_outer_y,
                 base_lid_z - DIFFERENCE_CLEARANCE
                 ])
-                rotate([ 0, 0, 90 ])
+                rotate([ 0, 0, side_wire_hooks_face_rim ? -90 : 90 ])
                     _CordHook();
 
     // alignment guides
