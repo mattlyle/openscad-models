@@ -123,8 +123,12 @@ keg_side_wire_hook_rim_gap = 10.5;
 // how wide the cord hooks are, along the cord
 cord_hook_width = 4;
 
-// space between the tips of the arms of each pair of cord hooks beside the weight module holder
-side_cord_hook_gap = 4;
+// the dual cord clips are two hooks, one on each side of the cord, with their arms reaching toward
+// each other. this is the space between the tips of the arms
+dual_cord_hook_gap = 3.6;
+
+// how thick the arms of the dual cord clips are. thinner than the posts, so the clips stay low
+dual_cord_hook_arm_thickness = 1.2;
 
 weight_module_offset_z = 1.0;
 
@@ -204,7 +208,7 @@ keg_3_label = "Keg 3";
 co2_tank_label = "CO₂";
 n2_tank_label = "N₂";
 
-scale_base_label_offset_x = -16;
+scale_base_label_offset_x = -18;
 scale_base_label_offset_y = -2;
 scale_base_version_label_offset_x = -2;
 scale_base_version_label_offset_y = 15;
@@ -550,7 +554,7 @@ module ScaleBase( scale_r, label, use_cord_clips )
             base_lid_z - DIFFERENCE_CLEARANCE
             ])
             rotate([ 0, 0, -side * 90 ])
-                _FacingCordHooks();
+                _DualCordHooks();
 
     // side wire hooks, just inside the alignment guides
     for( i = alignment_guide_angle_list )
@@ -790,35 +794,39 @@ module _VersionLabel( depth )
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 // a cord hook at the size used on the scale, with its post on the +x side and the cord along y
-module _CordHook()
+module _CordHook( cord_z = weight_module_cord_hook_z, arm_thickness = load_cell_wall_width )
 {
     CordHook(
         cord_width = load_cell_wire_hook_x,
-        cord_z = weight_module_cord_hook_z,
+        cord_z = cord_z,
         wall_thickness = load_cell_wall_width,
         length = cord_hook_width,
         show_preview = false,
         clearance = cord_clip_clearance,
         arm_extra = cord_hook_arm_extra,
-        arm_angle = cord_hook_arm_angle
+        arm_angle = cord_hook_arm_angle,
+        arm_thickness = arm_thickness
         );
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 // two cord hooks on either side of the cord, with their arms reaching toward each other and a gap
-// between the tips. the cord runs along y, centered on x
-module _FacingCordHooks()
+// between the tips. the cord runs along y, centered on x. low, just over the thickness of the wires
+module _DualCordHooks()
 {
     for( angle = [ 0, 180 ] )
         translate([ 0, angle / 180 * cord_hook_width, 0 ])
             rotate([ 0, 0, angle ])
                 translate([
-                    side_cord_hook_gap / 2 + cord_hook_inner_x + cord_hook_arm_extra,
+                    dual_cord_hook_gap / 2 + cord_hook_inner_x + cord_hook_arm_extra,
                     0,
                     0
                     ])
-                    _CordHook();
+                    _CordHook(
+                        cord_z = load_cell_wire_hook_z,
+                        arm_thickness = dual_cord_hook_arm_thickness
+                        );
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -897,23 +905,16 @@ module _LoadCellHolder( use_cord_clips )
             load_cell_clip_z
             ]);
 
-    // hooks to pin the wire down, centered below the wire channel
+    // dual cord clips to pin the wire down, centered below the wire channel, with the spacing
+    // between them and the wall
     if( use_cord_clips )
     {
         translate([
             load_cell_holder_xy / 2,
-            -load_cell_wall_width * 2 - load_cell_wire_hook_spacing * 2,
+            -load_cell_wire_hook_spacing - cord_hook_width,
             0
             ])
-            CordHookPair(
-                load_cell_wire_hook_x,
-                load_cell_wire_hook_z,
-                load_cell_wall_width,
-                load_cell_wall_width,
-                load_cell_wire_hook_spacing,
-                true,
-                arm_angle = cord_hook_arm_angle
-                );
+            _DualCordHooks();
     }
 
     if( render_mode == "preview" )

@@ -53,7 +53,8 @@ module CordClip( inner_r, wall_thickness, length, show_preview = true )
 
 // a small L-shaped hook that pins a flat cord down against the surface it stands on. the cord runs
 // along y, centered on x, and is pressed in sideways under the arm. the post stands on the +x side.
-// the arm can be tilted up from the post by arm_angle, so its underside isn't a flat overhang
+// the arm can be tilted up from the post by arm_angle, so its underside isn't a flat overhang, and
+// can be thinner than the post with arm_thickness
 module CordHook(
     cord_width,
     cord_z,
@@ -62,17 +63,19 @@ module CordHook(
     show_preview = true,
     clearance = 0.2,
     arm_extra = 0,
-    arm_angle = 0
+    arm_angle = 0,
+    arm_thickness = undef
     )
 {
     inner_x = cord_width / 2 + clearance;
     arm_z = cord_z + clearance;
+    arm_t = is_undef( arm_thickness ) ? wall_thickness : arm_thickness;
     arm_tip_x = -inner_x - arm_extra;
     arm_tip_rise = ( inner_x - arm_tip_x ) * tan( arm_angle );
 
     // post
     translate([ inner_x, 0, 0 ])
-        cube([ wall_thickness, length, arm_z + wall_thickness ]);
+        cube([ wall_thickness, length, arm_z + arm_t ]);
 
     // arm, reaching across the whole cord, and arm_extra past it, rising from the post by arm_angle
     translate([ 0, length, 0 ])
@@ -82,8 +85,8 @@ module CordHook(
                     [ inner_x + wall_thickness, arm_z ],
                     [ inner_x, arm_z ],
                     [ arm_tip_x, arm_z + arm_tip_rise ],
-                    [ arm_tip_x, arm_z + arm_tip_rise + wall_thickness ],
-                    [ inner_x + wall_thickness, arm_z + wall_thickness ]
+                    [ arm_tip_x, arm_z + arm_tip_rise + arm_t ],
+                    [ inner_x + wall_thickness, arm_z + arm_t ]
                     ]);
 
     if( show_preview )
