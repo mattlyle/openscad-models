@@ -67,6 +67,9 @@ render_mode = "preview";
 
 top_bottom_fit_clearance = 0.5;
 
+// how much wider the usb cutout in the top is than the one in the base, on each side
+top_usb_cord_extra_x = 2;
+
 // extra room around each tank, added to the radius of the whole scale
 co2_extra_r = 8;
 n2_extra_r = 5;
@@ -106,7 +109,8 @@ cord_clip_clearance = 0.2;
 // how much farther the arm of a cord hook reaches past the cord
 cord_hook_arm_extra = 1;
 
-// distance from the center to the outer face of the cord hooks just inside the alignment guides
+// distance from the center to the outer face of the side wire hooks, just inside the alignment
+// guides
 side_wire_hook_r = 65;
 
 // the same hooks on the keg scales, but measured in from the rim instead of out from the center, so
@@ -235,6 +239,8 @@ cord_hook_inner_x = load_cell_wire_hook_x / 2 + cord_clip_clearance;
 co2_scale_r = co2_tank_r + co2_extra_r;
 n2_scale_r = n2_tank_r + n2_extra_r;
 keg_scale_r = keg_r + keg_extra_r;
+
+top_usb_cord_x = usb_cord_x + top_usb_cord_extra_x * 2;
 
 esp32_holder_x = esp32_x
     + esp32_wall_width * 2
@@ -436,9 +442,9 @@ module PreviewTestRingRow( scale_r, test_ring_r, label, use_cord_clips )
 
 module ScaleBase( scale_r, label, use_cord_clips )
 {
-    // the keg scales are the ones with cord clips. they hold the cord hooks just inside the
-    // alignment guides in from the rim, with their openings toward the rim. the others hold them
-    // out from the center, with their openings toward it
+    // the keg scales are the ones with cord clips. they hold the side wire hooks in from the rim,
+    // with their openings toward the rim. the others hold them out from the center, with their
+    // openings toward it
     side_wire_hooks_face_rim = use_cord_clips;
 
     // distance from the center to the outer face of those hooks
@@ -543,7 +549,7 @@ module ScaleBase( scale_r, label, use_cord_clips )
             rotate([ 0, 0, -side * 90 ])
                 _FacingCordHooks();
 
-    // cord hooks just inside the alignment guides
+    // side wire hooks, just inside the alignment guides
     for( i = alignment_guide_angle_list )
         rotate([ 0, 0, i ])
             translate([
@@ -646,12 +652,12 @@ module ScaleTop( scale_r, label )
 
         // cut out the cord, starting outside the skirt so nothing is left of it
         translate([
-            -usb_cord_x / 2,
+            -top_usb_cord_x / 2,
             -scale_r - wall_width * 2 - top_bottom_fit_clearance - DIFFERENCE_CLEARANCE,
             top_lid_z
             ])
             cube([
-                usb_cord_x,
+                top_usb_cord_x,
                 wall_width * 2 + DIFFERENCE_CLEARANCE,
                 top_z - top_lid_z + DIFFERENCE_CLEARANCE
                 ]);
