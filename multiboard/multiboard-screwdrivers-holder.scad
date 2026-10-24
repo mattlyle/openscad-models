@@ -8,6 +8,9 @@ include <../modules/text-label.scad>
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // measurements
 
+// the fattest screwdriver shaft that has to drop through a hexagon
+screwdriver_d = 9.8;
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // settings
 
@@ -31,7 +34,9 @@ plate_z = 3.6;
 // solid border around the hexagon holes
 plate_edge_xy = 4.0;
 
-hex_r = 4.8;
+// gap between the screwdriver and each flat side of its hexagon
+screwdriver_clearance = 0.3;
+
 hex_spacing = 1.6;
 
 arm_x = 3.0;
@@ -55,9 +60,13 @@ back_z = back_cells_z * multiboard_cell_size;
 
 plate_x = back_x - arm_x * 2;
 
+// HexagonCube's r is the radius of the circle that fits inside the hexagon
+hex_r = screwdriver_d / 2 + screwdriver_clearance;
+
 echo( "back_x:", back_x );
 echo( "back_z:", back_z );
 echo( "plate_x:", plate_x );
+echo( "hex_r:", hex_r );
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // models
