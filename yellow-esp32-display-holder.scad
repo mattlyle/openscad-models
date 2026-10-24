@@ -34,7 +34,8 @@ usb_center_offset_z = 1.6;
 usb_plug_x = 11.0;
 usb_plug_z = 6.0;
 
-stylus_r = 4.9;
+// the stylus is 87 long in the datasheet; this much of it goes into the tube, the rest sticks out
+stylus_d = 5.0;
 stylus_y = 76.0;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -81,6 +82,9 @@ screw_head_clearance = 0.3;
 // how far the back floats above the holder in the preview
 back_preview_lift_z = 15.0;
 
+// room around the stylus
+stylus_clearance = 0.2;
+
 // the preview shows the holder with the board and back, then the holder alone, then the back alone
 preview_spacing = 10.0;
 
@@ -115,6 +119,14 @@ back_z = screw_head_z + back_screw_floor_z;
 screw_tube_z = back_components_z + back_components_gap_z;
 
 holder_z = plate_z + pcb_z + screw_tube_z + back_z;
+
+stylus_bore_r = stylus_d / 2 + stylus_clearance;
+
+// the stylus tube is on the right of the holder, next to its wall, with a wall on its far side;
+// the left gets a solid block this wide to balance it
+side_block_x = stylus_bore_r * 2 + wall;
+
+holder_total_x = holder_x + side_block_x * 2;
 
 rebate_inset = wall / 2;
 rebate_r = corner_r - rebate_inset;
@@ -155,10 +167,10 @@ if( render_mode == "preview" )
         rotate([ 0, 180, 0 ])
             Back();
 
-    translate([ holder_x + preview_spacing, 0, 0 ])
+    translate([ holder_total_x + preview_spacing, 0, 0 ])
         Holder();
 
-    translate([ ( holder_x + preview_spacing ) * 2 + back_offset, back_offset, 0 ])
+    translate([ ( holder_total_x + preview_spacing ) * 2 + back_offset, back_offset, 0 ])
         Back();
 }
 else if( render_mode == "print" )
@@ -181,7 +193,16 @@ module Holder()
 {
     difference()
     {
-        _RoundedBlock( x = holder_x, y = holder_y, z = holder_z, r = corner_r );
+        union()
+        {
+            _RoundedBlock( x = holder_x, y = holder_y, z = holder_z, r = corner_r );
+
+            _SideBlock( x = holder_x - corner_r * 2 );
+
+            _SideBlock( x = -side_block_x );
+        }
+
+        _StylusTube();
 
         _BoardCavity();
 
@@ -245,21 +266,32 @@ module Back()
 
         translate([ back_x / 2, back_y / 2, back_z - version_label_depth ])
             _VersionLabel( version_label_depth + DIFFERENCE_CLEARANCE );
-
-        translate([
-            holder_x / 2 - back_offset - usb_plug_x / 2 - board_clearance,
-            -DIFFERENCE_CLEARANCE,
-            -DIFFERENCE_CLEARANCE
-            ])
-            cube([
-                usb_plug_x + board_clearance * 2,
-                inset - back_offset + DIFFERENCE_CLEARANCE,
-                back_z + screw_tube_z + DIFFERENCE_CLEARANCE * 2
-                ]);
     }
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// the full length of the holder; reaches inside it to hide its rounded corners, the board cavity
+// cuts out the overlap
+module _SideBlock( x )
+{
+    translate([ x, 0, 0 ])
+        _RoundedBlock(
+            x = side_block_x + corner_r * 2,
+            y = holder_y,
+            z = holder_z,
+            r = corner_r
+            );
+}
+
+// down from the top end, closed at the bottom; a teardrop so it prints on its side without support
+module _StylusTube()
+{
+    translate([ holder_x + stylus_bore_r, holder_y + DIFFERENCE_CLEARANCE, holder_z / 2 ])
+        rotate([ 90, 0, 0 ])
+            linear_extrude( height = stylus_y + DIFFERENCE_CLEARANCE )
+                Teardrop( stylus_bore_r );
+}
 
 module _BoardCavity()
 {
@@ -277,7 +309,7 @@ module _DisplayWindow()
             ]);
 }
 
-// opens through the usb end wall and out the back so the plug fits under the back plate
+// opens through the usb end wall and out the back
 module _UsbSlot()
 {
     slot_z = plate_z + pcb_z + usb_center_offset_z - usb_plug_z / 2 - board_clearance;
