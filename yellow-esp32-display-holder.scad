@@ -64,6 +64,11 @@ screw_pilot_r = 2.5 / 2;
 screw_shaft_clearance_r = 3.4 / 2;
 screw_pad_r = 5.6 / 2;
 
+// printed holes come out small; added to the radius of the screw hole through the back and of
+// the screw hole in the front
+screw_back_hole_extra_r = 0.2;
+screw_front_hole_extra_r = 0.1;
+
 // pilot hole depth past the screw tip, and the skin left on the front face
 screw_pilot_tip_z = 0.5;
 screw_front_skin_z = 1.0;
@@ -258,7 +263,7 @@ module Back()
                     );
 
                 cylinder(
-                    r = screw_shaft_clearance_r,
+                    r = screw_shaft_clearance_r + screw_back_hole_extra_r,
                     h = back_z + screw_tube_z + DIFFERENCE_CLEARANCE * 2
                     );
             }
@@ -344,7 +349,10 @@ module _ScrewPilotHoles()
     for( location = screw_location_list )
     {
         translate([ location.x, location.y, plate_z - screw_pilot_z ])
-            cylinder( r = screw_pilot_r, h = screw_pilot_z + DIFFERENCE_CLEARANCE );
+            cylinder(
+                r = screw_pilot_r + screw_front_hole_extra_r,
+                h = screw_pilot_z + DIFFERENCE_CLEARANCE
+                );
     }
 }
 
