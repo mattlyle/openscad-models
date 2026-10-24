@@ -88,7 +88,7 @@ screw_head_clearance = 0.3;
 back_preview_lift_z = 15.0;
 
 // room around the stylus
-stylus_clearance = 0.2;
+stylus_clearance = 0.5;
 
 // the preview shows the holder with the board and back, then the holder alone, then the back alone
 preview_spacing = 10.0;
