@@ -32,12 +32,16 @@ usb_center_offset_z = 1.6;
 
 // the cable's plug, measured
 usb_plug_x = 11.0;
+usb_plug_y = 28.0;
 usb_plug_z = 6.0;
 
 // the stylus is 87 long in the datasheet; this much of it goes into the tube, the rest sticks out
 stylus_d = 5.0;
 stylus_y = 76.0;
 stylus_notch_y = 2.0;
+
+kegerator_rail_bar_r = 16.0 / 2;
+kegerator_rail_bar_offset_z = 27.5;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // settings
@@ -91,8 +95,34 @@ back_preview_lift_z = 15.0;
 // room around the stylus
 stylus_clearance = 0.5;
 
-// the preview shows the holder with the board and back, then the holder alone, then the back alone
-preview_spacing = 10.0;
+stand_angle = 25;
+stand_screen_offset_z = 26;
+
+// the gap between the back of the holder and the front of the rail, at the rail's center height
+stand_screen_bar_offset = 16;
+
+// thickness of the stand along the floor
+stand_floor_z = 3.0;
+
+// the stand hooks under the kegerator's rail to anchor it on the slippery shelf: a cradle hugs
+// the rail's bottom half with this much room, inside a wall this thick, and ramps down to the
+// floor this far in front of and behind it
+stand_rail_clearance = 0.3;
+stand_rail_wall = 3.0;
+stand_rail_ramp_y = 15.0;
+
+// under the holder the stand is inset by the holder's corner rounding on each side; behind it, it
+// flares out to this much wider than the holder on each side at the back
+stand_flare_x = 10.0;
+
+// the rail in the preview runs this far past each side of the holder
+kegerator_rail_preview_extra_x = 20.0;
+kegerator_rail_preview_color = "silver";
+kegerator_rail_preview_alpha = 0.5;
+
+// the preview shows the holder standing as it sits on the stand, then the holder with the board
+// and back, then the holder alone, then the back alone
+preview_spacing = 30.0;
 
 board_preview_color = "yellow";
 board_preview_alpha = 0.5;
@@ -160,28 +190,61 @@ screw_location_list = [
             [ x, y ]
     ];
 
+preview_step_x = holder_total_x + preview_spacing;
+
+// standing on its usb end and tipped back, the back edge of that end is the lowest point
+stand_holder_lift_z = stand_screen_offset_z + holder_z * sin( stand_angle );
+
+// in the standing frame: the bottom edge of the holder's front is at y = 0, z =
+// stand_holder_lift_z, and its bottom back edge is at stand_holder_back_y, stand_screen_offset_z
+stand_holder_back_y = holder_z * cos( stand_angle );
+
+// the stand's front carries the screen's front face on down to the floor
+stand_front_y = -stand_holder_lift_z * tan( stand_angle );
+
+stand_rail_r = kegerator_rail_bar_r + stand_rail_clearance;
+stand_rail_outer_r = stand_rail_r + stand_rail_wall;
+stand_rail_center_z = kegerator_rail_bar_offset_z + kegerator_rail_bar_r;
+stand_rail_center_y =
+    stand_holder_back_y
+    + ( stand_rail_center_z - stand_screen_offset_z ) * tan( stand_angle )
+    + stand_screen_bar_offset
+    + kegerator_rail_bar_r;
+
+stand_back_y = stand_rail_center_y + stand_rail_outer_r + stand_rail_ramp_y;
+
+// the most times a line through the stand's side profile crosses into it (the block, the cradle's
+// two walls); the preview draws holes in the stand's extrusion without this
+stand_profile_convexity = 4;
+
+// the tallest point of the stand, under the holder's front or at the top of the cradle
+stand_top_z = max( stand_holder_lift_z, stand_rail_center_z ) + DIFFERENCE_CLEARANCE;
+
+// the cable leaves the plug along the floor and out the back, in a channel this tall that stops
+// short of the stand's front face, leaving a wall in front of it
+stand_usb_channel_z = usb_plug_z + board_clearance * 2;
+stand_usb_channel_front_y =
+    ( stand_usb_channel_z - stand_holder_lift_z ) * tan( stand_angle ) + wall;
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // models
 
 if( render_mode == "preview" )
 {
-    Holder();
+    _StandPreview();
 
-    _BoardPreview();
+    translate([ preview_step_x, 0, 0 ])
+        _HolderWithBack( back_lift_z = back_preview_lift_z );
 
-    translate([ back_offset + back_x, back_offset, holder_z + back_preview_lift_z ])
-        rotate([ 0, 180, 0 ])
-            Back();
+    translate([ preview_step_x * 2, 0, 0 ])
+        HolderWithStand();
 
-    translate([ holder_total_x + preview_spacing, 0, 0 ])
-        Holder();
-
-    translate([ ( holder_total_x + preview_spacing ) * 2 + back_offset, back_offset, 0 ])
+    translate([ preview_step_x * 3 + back_offset, back_offset, 0 ])
         Back();
 }
 else if( render_mode == "print" )
 {
-    Holder();
+    HolderWithStand();
 }
 else if( render_mode == "print-back" )
 {
@@ -233,6 +296,23 @@ module Holder()
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+// the holder with the stand on its usb end, as one part, printed like the holder: front down. The
+// stand's front carries on the holder's front face, so it lies on the bed too. The stand is
+// modelled standing, so it's turned back into the holder's frame by undoing _StandPreview's
+// placement, step by step in reverse
+module HolderWithStand()
+{
+    Holder();
+
+    rotate([ -90, 0, 0 ])
+        rotate([ 0, 0, -180 ])
+            rotate([ stand_angle, 0, 0 ])
+                translate([ -holder_x, 0, -stand_holder_lift_z ])
+                    _Stand();
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 // closes the back and holds the board; modelled as printed, outer face on the bed with the screw
 // heads recessed into it and a tube over each hole pad rising from the inside
 module Back()
@@ -273,6 +353,204 @@ module Back()
         translate([ back_x / 2, back_y / 2, back_z - version_label_depth ])
             _VersionLabel( version_label_depth + DIFFERENCE_CLEARANCE );
     }
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// the holder with the board and back on, standing on its usb end with the screen facing -y, tipped
+// back by stand_angle with its lowest edge stand_screen_offset_z off the ground; the stylus tube
+// ends up on the right, looking at the screen
+module _StandPreview()
+{
+    translate([ holder_x, 0, stand_holder_lift_z ])
+        rotate([ -stand_angle, 0, 0 ])
+            rotate([ 90, 0, 180 ])
+                _HolderWithBack( back_lift_z = 0 );
+
+    _Stand();
+
+    _KegeratorRailPreview();
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// the kegerator's rail the stand tucks under, across the full width and past both sides; its
+// underside is kegerator_rail_bar_offset_z off the floor
+module _KegeratorRailPreview()
+{
+    color( kegerator_rail_preview_color, kegerator_rail_preview_alpha )
+        translate([
+            -side_block_x - kegerator_rail_preview_extra_x,
+            stand_rail_center_y,
+            stand_rail_center_z
+            ])
+            rotate([ 0, 90, 0 ])
+                cylinder(
+                    r = kegerator_rail_bar_r,
+                    h = holder_total_x + kegerator_rail_preview_extra_x * 2
+                    );
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// in the standing frame: its side profile run across, trimmed to the holder's width less its
+// corner rounding on each side under the holder, then flaring out from the holder's back edge to
+// stand_flare_x past each side at the back; with the usb plug's pocket, the cable channel and the
+// room behind the back cut out
+module _Stand()
+{
+    difference()
+    {
+        intersection()
+        {
+            translate([ -side_block_x - stand_flare_x, 0, 0 ])
+                rotate([ 90, 0, 90 ])
+                    linear_extrude(
+                        height = holder_total_x + stand_flare_x * 2,
+                        convexity = stand_profile_convexity
+                        )
+                        _StandProfile();
+
+            translate([ 0, 0, -DIFFERENCE_CLEARANCE ])
+                linear_extrude( height = stand_top_z + DIFFERENCE_CLEARANCE * 2 )
+                    polygon([
+                        [ -side_block_x + corner_r, stand_front_y - DIFFERENCE_CLEARANCE ],
+                        [
+                            holder_x + side_block_x - corner_r,
+                            stand_front_y - DIFFERENCE_CLEARANCE
+                            ],
+                        [ holder_x + side_block_x - corner_r, stand_holder_back_y ],
+                        [
+                            holder_x + side_block_x + stand_flare_x,
+                            stand_back_y + DIFFERENCE_CLEARANCE
+                            ],
+                        [ -side_block_x - stand_flare_x, stand_back_y + DIFFERENCE_CLEARANCE ],
+                        [ -side_block_x + corner_r, stand_holder_back_y ]
+                        ]);
+        }
+
+        _StandUsbCut();
+
+        _StandBackAccessCut();
+    }
+}
+
+// keeps the space behind the holder clear so the back can go on and its screws can be reached:
+// the rebate's opening carried straight out from the back face, past the far end of the stand;
+// placed the same way as the holder in _StandPreview
+module _StandBackAccessCut()
+{
+    translate([ holder_x, 0, stand_holder_lift_z ])
+        rotate([ -stand_angle, 0, 0 ])
+            rotate([ 90, 0, 180 ])
+                translate([ rebate_inset, rebate_inset, holder_z ])
+                    _RoundedBlock(
+                        x = holder_x - rebate_inset * 2,
+                        y = holder_y - rebate_inset * 2,
+                        z = stand_back_y - stand_front_y + stand_top_z,
+                        r = rebate_r
+                        );
+}
+
+// the plug's pocket, placed the same way as the holder in _StandPreview: the holder's usb slot
+// carried on down the plug's length, open out the back like the slot, reaching up into the slot;
+// and a channel along the floor from it out the back for the cable
+module _StandUsbCut()
+{
+    slot_z = plate_z + pcb_z + usb_center_offset_z - usb_plug_z / 2 - board_clearance;
+
+    translate([ holder_x, 0, stand_holder_lift_z ])
+        rotate([ -stand_angle, 0, 0 ])
+            rotate([ 90, 0, 180 ])
+                translate([
+                    holder_x / 2 - usb_plug_x / 2 - board_clearance,
+                    inset - usb_plug_y - board_clearance,
+                    slot_z
+                    ])
+                    cube([
+                        usb_plug_x + board_clearance * 2,
+                        usb_plug_y - inset + board_clearance + DIFFERENCE_CLEARANCE * 2,
+                        holder_z - slot_z + DIFFERENCE_CLEARANCE
+                        ]);
+
+    translate([
+        holder_x / 2 - usb_plug_x / 2 - board_clearance,
+        stand_usb_channel_front_y,
+        -DIFFERENCE_CLEARANCE
+        ])
+        cube([
+            usb_plug_x + board_clearance * 2,
+            stand_back_y - stand_usb_channel_front_y + DIFFERENCE_CLEARANCE,
+            stand_usb_channel_z + DIFFERENCE_CLEARANCE
+            ]);
+}
+
+// the side of the stand, drawn with y across and z up: a block under the holder's usb end whose
+// front carries on the screen's front face, a floor running back, and the cradle under the rail
+module _StandProfile()
+{
+    // under the holder's usb end, front to back; its top reaches DIFFERENCE_CLEARANCE up into the
+    // holder's end, along the holder, so the two join
+    polygon([
+        [ stand_front_y, 0 ],
+        [
+            DIFFERENCE_CLEARANCE * sin( stand_angle ),
+            stand_holder_lift_z + DIFFERENCE_CLEARANCE * cos( stand_angle )
+            ],
+        [
+            stand_holder_back_y + DIFFERENCE_CLEARANCE * sin( stand_angle ),
+            stand_screen_offset_z + DIFFERENCE_CLEARANCE * cos( stand_angle )
+            ],
+        [ stand_holder_back_y + DIFFERENCE_CLEARANCE * sin( stand_angle ), 0 ]
+        ]);
+
+    // fills the valley between that block and the cradle, from the holder's bottom back edge up
+    // to the front of the cradle at the rail's center height
+    polygon([
+        [ stand_holder_back_y, 0 ],
+        [ stand_holder_back_y, stand_screen_offset_z ],
+        [ stand_rail_center_y - stand_rail_outer_r, stand_rail_center_z ],
+        [ stand_rail_center_y - stand_rail_outer_r, 0 ]
+        ]);
+
+    translate([ stand_front_y, 0 ])
+        square([ stand_back_y - stand_front_y, stand_floor_z ]);
+
+    // ramps up from the floor around the rail's bottom half, up to its center height
+    difference()
+    {
+        intersection()
+        {
+            hull()
+            {
+                translate([ stand_rail_center_y - stand_rail_outer_r - stand_rail_ramp_y, 0 ])
+                    square([ ( stand_rail_outer_r + stand_rail_ramp_y ) * 2, stand_floor_z ]);
+
+                translate([ stand_rail_center_y, stand_rail_center_z ])
+                    circle( r = stand_rail_outer_r );
+            }
+
+            translate([ stand_front_y, 0 ])
+                square([ stand_back_y - stand_front_y, stand_rail_center_z ]);
+        }
+
+        translate([ stand_rail_center_y, stand_rail_center_z ])
+            circle( r = stand_rail_r );
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// the holder with the board in it and the back on top, lifted by back_lift_z
+module _HolderWithBack( back_lift_z )
+{
+    Holder();
+
+    _BoardPreview();
+
+    translate([ back_offset + back_x, back_offset, holder_z + back_lift_z ])
+        rotate([ 0, 180, 0 ])
+            Back();
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -382,6 +660,14 @@ module _BoardPreview()
             plate_z - display_z + DIFFERENCE_CLEARANCE
             ])
             cube([ display_x, display_y, display_z ]);
+
+        // the cable's plug, sticking out of the usb end past the pcb edge
+        translate([
+            inset + pcb_x / 2 - usb_plug_x / 2,
+            inset - usb_plug_y,
+            plate_z + pcb_z + usb_center_offset_z - usb_plug_z / 2
+            ])
+            cube([ usb_plug_x, usb_plug_y, usb_plug_z ]);
     }
 }
 
