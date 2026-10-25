@@ -445,19 +445,23 @@ module _Stand()
 }
 
 // keeps the space behind the holder clear so the back can go on and its screws can be reached:
-// the rebate's opening carried straight out from the back face, past the far end of the stand;
-// placed the same way as the holder in _StandPreview
+// the back's outline carried straight out from the back face, past the far end of the stand;
+// placed the same way as the holder in _StandPreview. It starts halfway into the back and sits
+// halfway between the back's edge and the rebate's wall, so none of its faces lie on the back's or
+// the rebate's (they flicker in the preview where they do)
 module _StandBackAccessCut()
 {
+    inset_xy = rebate_inset + back_clearance / 2;
+
     translate([ holder_x, 0, stand_holder_lift_z ])
         rotate([ -stand_angle, 0, 0 ])
             rotate([ 90, 0, 180 ])
-                translate([ rebate_inset, rebate_inset, holder_z ])
+                translate([ inset_xy, inset_xy, holder_z - back_z / 2 ])
                     _RoundedBlock(
-                        x = holder_x - rebate_inset * 2,
-                        y = holder_y - rebate_inset * 2,
-                        z = stand_back_y - stand_front_y + stand_top_z,
-                        r = rebate_r
+                        x = holder_x - inset_xy * 2,
+                        y = holder_y - inset_xy * 2,
+                        z = back_z / 2 + stand_back_y - stand_front_y + stand_top_z,
+                        r = rebate_r - back_clearance / 2
                         );
 }
 
