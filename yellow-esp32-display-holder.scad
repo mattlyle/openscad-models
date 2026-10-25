@@ -58,6 +58,14 @@ display_protrusion_z = 0.0;
 wall = 2.4;
 corner_r = 3.0;
 
+// the front's edges along the top end and both sides are rounded this much, smaller than the
+// corners; the bottom end's edge stays square, where the stand's face carries on from it
+front_edge_rounding_r = 1.2;
+
+// and the back's, the same way; the bottom end's edge there is covered by the stand. It matches
+// the rim beside the back's rebate, so the rounding ends right at the back plate's edge
+back_edge_rounding_r = 1.2;
+
 // room around the board and the plug
 board_clearance = 0.3;
 
@@ -313,14 +321,7 @@ module Holder()
 {
     difference()
     {
-        union()
-        {
-            _RoundedBlock( x = holder_x, y = holder_y, z = holder_z, r = corner_r );
-
-            _SideBlock( x = holder_x - corner_r * 2 );
-
-            _SideBlock( x = -side_block_x );
-        }
+        _HolderBody();
 
         _StylusTube();
 
@@ -674,17 +675,59 @@ module _Colored( c )
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-// the full length of the holder; reaches inside it to hide its rounded corners, the board cavity
-// cuts out the overlap
-module _SideBlock( x )
+// the holder's solid outside, with the side blocks: its outline run up the full height, with the
+// edges of the front and the back rounded along the top end and both sides
+module _HolderBody()
 {
-    translate([ x, 0, 0 ])
-        _RoundedBlock(
-            x = side_block_x + corner_r * 2,
-            y = holder_y,
-            z = holder_z,
-            r = corner_r
-            );
+    intersection()
+    {
+        hull()
+        {
+            translate([ 0, 0, front_edge_rounding_r ])
+                linear_extrude( height = holder_z - front_edge_rounding_r - back_edge_rounding_r )
+                    _HolderOutline();
+
+            translate([ 0, 0, front_edge_rounding_r ])
+                _RoundedEdge( front_edge_rounding_r );
+
+            translate([ 0, 0, holder_z - back_edge_rounding_r - DIFFERENCE_CLEARANCE ])
+                _RoundedEdge( back_edge_rounding_r );
+        }
+
+        linear_extrude( height = holder_z )
+            _HolderOutline();
+    }
+}
+
+// a thin slice of the outline whose edge is rounded by r, centered on the slice: a ball rolled
+// around the outline shrunk by r puts back the full outline. The shrunk outline is stretched down
+// past the bottom end first, so that end's edge stays square once _HolderBody trims it
+module _RoundedEdge( r )
+{
+    minkowski()
+    {
+        linear_extrude( height = DIFFERENCE_CLEARANCE )
+            hull()
+            {
+                offset( r = -r )
+                    _HolderOutline();
+
+                translate([ 0, -r * 2 ])
+                    offset( r = -r )
+                        _HolderOutline();
+            }
+
+        sphere( r = r );
+    }
+}
+
+// the holder and its side blocks seen from the front: one rounded rectangle
+module _HolderOutline()
+{
+    translate([ -side_block_x, 0 ])
+        offset( r = corner_r )
+            offset( delta = -corner_r )
+                square([ holder_total_x, holder_y ]);
 }
 
 // down from the top end, closed at the bottom; a teardrop so it prints on its side without support
