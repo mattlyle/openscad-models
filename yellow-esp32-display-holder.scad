@@ -695,10 +695,11 @@ module _StylusTube()
             linear_extrude( height = stylus_y + stylus_notch_y + DIFFERENCE_CLEARANCE )
                 Teardrop( stylus_bore_r );
 
+    // the notch at the top end, from the tube's center toward the front
     translate([
         -stylus_bore_r * 2,
         holder_y - stylus_notch_y,
-        holder_z / 2
+        holder_z / 2 - stylus_bore_r * 1.5
         ])
         cube([
             stylus_bore_r * 2,
