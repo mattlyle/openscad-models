@@ -135,7 +135,7 @@ version_label_area_x = 20;
 version_label_area_y = 6;
 
 // THIS IS AUTO UPDATED BY THE BUILD SCRIPT - DO NOT EDIT
-BUILD_SCRIPT_VERSION = "v1";
+BUILD_SCRIPT_VERSION = "v2";
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // calculations
