@@ -48,6 +48,8 @@ kegerator_rail_bar_offset_z = 27.5;
 
 render_mode = "preview";
 // render_mode = "print";
+// render_mode = "print-art";
+// render_mode = "print-3mf";
 // render_mode = "print-back";
 
 // how far the display glass sticks out past the front of the plate, 0 is flush
@@ -118,6 +120,17 @@ stand_rail_ramp_y = 15.0;
 // flares out to this much wider than the holder on each side at the back
 stand_flare_x = 10.0;
 
+// a picture inlaid in a second color, flush, into the space below the screen: the holder's strip
+// under the display window and the stand's front face below it, which are one flat face. It's
+// Microsoft's Fluent Emoji clinking beer mugs (MIT), as tall as this share of that space, and this
+// deep, 3 layers at 0.2
+stand_art_svg = "assets/fluent-emoji-clinking-beer-mugs.svg";
+stand_art_fill = 0.8;
+stand_art_depth = 0.6;
+
+holder_color = "orange";
+stand_art_color = "black";
+
 // the rail in the preview runs this far past each side of the holder
 kegerator_rail_preview_extra_x = 20.0;
 kegerator_rail_preview_color = "silver";
@@ -129,6 +142,9 @@ preview_spacing = 30.0;
 
 board_preview_color = "yellow";
 board_preview_alpha = 0.5;
+
+// the standing preview shows the screen the way it looks, solid black
+stand_preview_screen_color = "black";
 
 // the version is engraved into the inside of the holder and the back, where nothing touches it
 version_label_font = "Liberation Sans:style=Bold";
@@ -238,6 +254,17 @@ stand_usb_channel_front_y = max(
     stand_front_round_y + wall
     );
 
+// the flat part of the stand's front face, measured along the face from the holder's usb end down
+// to where the rounding at the floor starts
+stand_face_y =
+    stand_holder_lift_z / cos( stand_angle ) - corner_r / tan( ( 90 - stand_angle ) / 2 );
+
+// the space below the screen runs from the bottom of the display window down the stand's face;
+// the picture is centered in it
+display_window_bottom_y = inset + display_offset_y - board_clearance;
+stand_art_center_y = ( display_window_bottom_y - stand_face_y ) / 2;
+stand_art_size = ( display_window_bottom_y + stand_face_y ) * stand_art_fill;
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // models
 
@@ -257,6 +284,18 @@ if( render_mode == "preview" )
 else if( render_mode == "print" )
 {
     HolderWithStand();
+}
+else if( render_mode == "print-art" )
+{
+    StandArt();
+}
+else if( render_mode == "print-3mf" )
+{
+    color( holder_color )
+        HolderWithStand();
+
+    color( stand_art_color )
+        StandArt();
 }
 else if( render_mode == "print-back" )
 {
@@ -314,13 +353,37 @@ module Holder()
 // placement, step by step in reverse
 module HolderWithStand()
 {
-    Holder();
+    difference()
+    {
+        union()
+        {
+            Holder();
 
-    rotate([ -90, 0, 0 ])
-        rotate([ 0, 0, -180 ])
-            rotate([ stand_angle, 0, 0 ])
-                translate([ -holder_x, 0, -stand_holder_lift_z ])
-                    _Stand();
+            rotate([ -90, 0, 0 ])
+                rotate([ 0, 0, -180 ])
+                    rotate([ stand_angle, 0, 0 ])
+                        translate([ -holder_x, 0, -stand_holder_lift_z ])
+                            _Stand();
+        }
+
+        // the picture's pocket, open on the stand's front face
+        translate([ 0, 0, -DIFFERENCE_CLEARANCE ])
+            StandArt( depth = stand_art_depth + DIFFERENCE_CLEARANCE );
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// the picture inlaid into the space below the screen, which lies on the bed with the holder front;
+// printed in its own color, it fills the pocket HolderWithStand leaves for it. It's mirrored
+// because it's seen through the bed side, from the front of the stand
+module StandArt( depth = stand_art_depth )
+{
+    translate([ holder_x / 2, stand_art_center_y, 0 ])
+        mirror([ 1, 0, 0 ])
+            linear_extrude( depth )
+                resize([ 0, stand_art_size ], auto = true )
+                    import( stand_art_svg, center = true );
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -374,12 +437,27 @@ module Back()
 // stand_screen_offset_z off the ground; the stylus tube ends up on the right, looking at the screen
 module _StandPreview()
 {
+    // in the print colors, with the screen black
     translate([ holder_x, 0, stand_holder_lift_z ])
         rotate([ -stand_angle, 0, 0 ])
             rotate([ 90, 0, 180 ])
-                _HolderWithBack( back_lift_z = stand_preview_back_lift_z );
+                _HolderWithBack(
+                    back_lift_z = stand_preview_back_lift_z,
+                    parts_color = holder_color,
+                    board_color = stand_preview_screen_color,
+                    board_alpha = 1
+                    );
 
-    _Stand();
+    color( holder_color )
+        _Stand();
+
+    // the picture, nudged out of the stand's face so it shows in front of it
+    color( stand_art_color )
+        translate([ holder_x, 0, stand_holder_lift_z ])
+            rotate([ -stand_angle, 0, 0 ])
+                rotate([ 90, 0, 180 ])
+                    translate([ 0, 0, -DIFFERENCE_CLEARANCE ])
+                        StandArt();
 
     _KegeratorRailPreview();
 }
@@ -564,16 +642,34 @@ module _StandProfile()
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-// the holder with the board in it and the back on top, lifted by back_lift_z
-module _HolderWithBack( back_lift_z )
+// the holder with the board in it and the back on top, lifted by back_lift_z; parts_color colors
+// the holder and the back (left undef, they get OpenSCAD's default), board_color the board
+module _HolderWithBack(
+    back_lift_z,
+    parts_color = undef,
+    board_color = board_preview_color,
+    board_alpha = board_preview_alpha
+    )
 {
-    Holder();
+    _Colored( parts_color )
+        Holder();
 
-    _BoardPreview();
+    _BoardPreview( board_color = board_color, board_alpha = board_alpha );
 
-    translate([ back_offset + back_x, back_offset, holder_z + back_lift_z ])
-        rotate([ 0, 180, 0 ])
-            Back();
+    _Colored( parts_color )
+        translate([ back_offset + back_x, back_offset, holder_z + back_lift_z ])
+            rotate([ 0, 180, 0 ])
+                Back();
+}
+
+// colors its children, or leaves them alone when there's no color
+module _Colored( c )
+{
+    if( is_undef( c ) )
+        children();
+    else
+        color( c )
+            children();
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -670,9 +766,9 @@ module _ScrewPilotHoles()
 }
 
 // the board as it sits in the holder, front down; nudged off the holder's faces to avoid z-fighting
-module _BoardPreview()
+module _BoardPreview( board_color = board_preview_color, board_alpha = board_preview_alpha )
 {
-    color( board_preview_color, board_preview_alpha )
+    color( board_color, board_alpha )
     {
         translate([ inset, inset, plate_z + DIFFERENCE_CLEARANCE ])
             cube([ pcb_x, pcb_y, pcb_z - DIFFERENCE_CLEARANCE * 2 ]);
