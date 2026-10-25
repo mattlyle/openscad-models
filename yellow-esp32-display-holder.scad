@@ -92,6 +92,9 @@ screw_head_clearance = 0.3;
 // how far the back floats above the holder in the preview
 back_preview_lift_z = 15.0;
 
+// and off the back of the holder on the stand, to show it going on
+stand_preview_back_lift_z = 10.0;
+
 // room around the stylus
 stylus_clearance = 0.5;
 
@@ -366,15 +369,15 @@ module Back()
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-// the holder with the board and back on, standing on its usb end with the screen facing -y, tipped
-// back by stand_angle with its lowest edge stand_screen_offset_z off the ground; the stylus tube
-// ends up on the right, looking at the screen
+// the holder with the board in and the back lifted off it by stand_preview_back_lift_z, standing
+// on its usb end with the screen facing -y, tipped back by stand_angle with its lowest edge
+// stand_screen_offset_z off the ground; the stylus tube ends up on the right, looking at the screen
 module _StandPreview()
 {
     translate([ holder_x, 0, stand_holder_lift_z ])
         rotate([ -stand_angle, 0, 0 ])
             rotate([ 90, 0, 180 ])
-                _HolderWithBack( back_lift_z = 0 );
+                _HolderWithBack( back_lift_z = stand_preview_back_lift_z );
 
     _Stand();
 
