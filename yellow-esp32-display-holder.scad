@@ -37,6 +37,7 @@ usb_plug_z = 6.0;
 // the stylus is 87 long in the datasheet; this much of it goes into the tube, the rest sticks out
 stylus_d = 5.0;
 stylus_y = 76.0;
+stylus_notch_y = 2.0;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // settings
@@ -294,8 +295,19 @@ module _StylusTube()
 {
     translate([ -stylus_bore_r, holder_y + DIFFERENCE_CLEARANCE, holder_z / 2 ])
         rotate([ 90, 0, 0 ])
-            linear_extrude( height = stylus_y + DIFFERENCE_CLEARANCE )
+            linear_extrude( height = stylus_y + stylus_notch_y + DIFFERENCE_CLEARANCE )
                 Teardrop( stylus_bore_r );
+
+    translate([
+        -stylus_bore_r * 2,
+        holder_y - stylus_notch_y,
+        holder_z / 2
+        ])
+        cube([
+            stylus_bore_r * 2,
+            stylus_notch_y + DIFFERENCE_CLEARANCE,
+            stylus_bore_r * 1.5
+            ]);
 }
 
 module _BoardCavity()
