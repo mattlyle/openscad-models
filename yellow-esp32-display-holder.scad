@@ -223,8 +223,17 @@ stand_top_z = max( stand_holder_lift_z, stand_rail_center_z ) + DIFFERENCE_CLEAR
 // the cable leaves the plug along the floor and out the back, in a channel this tall that stops
 // short of the stand's front face, leaving a wall in front of it
 stand_usb_channel_z = usb_plug_z + board_clearance * 2;
-stand_usb_channel_front_y =
-    ( stand_usb_channel_z - stand_holder_lift_z ) * tan( stand_angle ) + wall;
+
+// the stand's front edge on the floor is rounded by the holder's corner rounding; this is the
+// center of that rounding, where it touches both the floor and the sloped front
+stand_front_round_y = stand_front_y + corner_r / tan( ( 90 - stand_angle ) / 2 );
+
+// the wall in front of the channel is measured from the sloped front at the channel's top, and
+// from the rounding at the floor, whichever leaves more
+stand_usb_channel_front_y = max(
+    ( stand_usb_channel_z - stand_holder_lift_z ) * tan( stand_angle ) + wall,
+    stand_front_round_y + wall
+    );
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // models
@@ -490,19 +499,25 @@ module _StandUsbCut()
 module _StandProfile()
 {
     // under the holder's usb end, front to back; its top reaches DIFFERENCE_CLEARANCE up into the
-    // holder's end, along the holder, so the two join
-    polygon([
-        [ stand_front_y, 0 ],
-        [
-            DIFFERENCE_CLEARANCE * sin( stand_angle ),
-            stand_holder_lift_z + DIFFERENCE_CLEARANCE * cos( stand_angle )
-            ],
-        [
-            stand_holder_back_y + DIFFERENCE_CLEARANCE * sin( stand_angle ),
-            stand_screen_offset_z + DIFFERENCE_CLEARANCE * cos( stand_angle )
-            ],
-        [ stand_holder_back_y + DIFFERENCE_CLEARANCE * sin( stand_angle ), 0 ]
-        ]);
+    // holder's end, along the holder, so the two join. The hull around the rounding's circle
+    // rounds the front edge on the floor, the circle touching the sloped front
+    hull()
+    {
+        translate([ stand_front_round_y, corner_r ])
+            circle( r = corner_r );
+
+        polygon([
+            [
+                DIFFERENCE_CLEARANCE * sin( stand_angle ),
+                stand_holder_lift_z + DIFFERENCE_CLEARANCE * cos( stand_angle )
+                ],
+            [
+                stand_holder_back_y + DIFFERENCE_CLEARANCE * sin( stand_angle ),
+                stand_screen_offset_z + DIFFERENCE_CLEARANCE * cos( stand_angle )
+                ],
+            [ stand_holder_back_y + DIFFERENCE_CLEARANCE * sin( stand_angle ), 0 ]
+            ]);
+    }
 
     // fills the valley between that block and the cradle, from the holder's bottom back edge up
     // to the front of the cradle at the rail's center height
@@ -513,8 +528,9 @@ module _StandProfile()
         [ stand_rail_center_y - stand_rail_outer_r, 0 ]
         ]);
 
-    translate([ stand_front_y, 0 ])
-        square([ stand_back_y - stand_front_y, stand_floor_z ]);
+    // starts at the back of the block, so it doesn't stick out past the sloped front
+    translate([ stand_holder_back_y, 0 ])
+        square([ stand_back_y - stand_holder_back_y, stand_floor_z ]);
 
     // ramps up from the floor around the rail's bottom half, up to its center height
     difference()
