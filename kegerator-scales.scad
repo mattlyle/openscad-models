@@ -154,7 +154,7 @@ esp32_clip_z = 1.8;
 
 alignment_guide_length = 5;
 alignment_guide_width = 2.0;
-alignment_guide_clearance = 0.3;
+alignment_guide_clearance = 0.5;
 alignment_guide_angle_list = [ -90, 0, 90 ];
 alignment_guide_top_z = 6;
 
