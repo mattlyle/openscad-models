@@ -158,6 +158,28 @@ alignment_guide_clearance = 0.5;
 alignment_guide_angle_list = [ -90, 0, 90 ];
 alignment_guide_top_z = 6;
 
+// how far the rim of the base is moved in from where the top would have it, so the lips that hold
+// the two together can pass each other. the top stays the same size
+base_inset_r = 1.8;
+
+// the retention lips: small wedges that catch if the top is lifted off the base. one on the outside
+// of the base wall, and one on the inside of the skirt of the top, lower down
+retention_lip_angle_list = [ 0, 120, 240 ];
+
+// how wide each lip is along the rim
+retention_lip_width = 10;
+
+// how far the tip of each lip stays from the wall it passes, so the top can slide without the lips
+// touching. the guides let the top move 0.5 mm in x and in y, which is 0.68 mm toward a lip at 120
+// or 240 degrees, so this has to be more than that
+retention_lip_clearance = 0.8;
+
+// how far the top can lift off the cells before the lips catch
+retention_lip_gap_z = 1.5;
+
+// the flat face on the tip of each lip, so the tip isn't a sharp edge
+retention_lip_tip_z = 0.4;
+
 test_ring_keg_r = 95;
 test_ring_co2_tank_r = 50;
 test_ring_n2_tank_r = 65;
@@ -248,6 +270,25 @@ n2_scale_r = n2_tank_r + n2_extra_r;
 keg_scale_r = keg_r + keg_extra_r;
 
 top_usb_cord_x = usb_cord_x + top_usb_cord_extra_x * 2;
+
+// the height the lid of the top rests at, on the load cells
+top_rest_z = base_lid_z + load_cell_ring_z + load_cell_z;
+
+// the bottom edge of the skirt of the top, resting on the cells
+skirt_bottom_z = top_rest_z - top_wall_z;
+
+// the space between the wall of the base and the skirt of the top, and how far each lip reaches
+// across it. the lips overlap by twice their length less the space
+rim_gap = top_bottom_fit_clearance + base_inset_r;
+retention_lip_length = rim_gap - retention_lip_clearance;
+
+// where the sloped underside of the lip on the base starts at the wall. it is higher than the lip
+// on the top by what keeps retention_lip_gap_z between the two sloped faces
+base_lip_z = skirt_bottom_z
+    + retention_lip_tip_z
+    + retention_lip_length
+    - rim_gap
+    + retention_lip_gap_z;
 
 esp32_holder_x = esp32_x
     + esp32_wall_width * 2
@@ -447,8 +488,11 @@ module PreviewTestRingRow( scale_r, test_ring_r, label, use_cord_clips )
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-module ScaleBase( scale_r, label, use_cord_clips )
+module ScaleBase( top_r, label, use_cord_clips )
 {
+    // the base is smaller than the top by base_inset_r, which makes room for the retention lips
+    scale_r = top_r - base_inset_r;
+
     // the keg scales are the ones with cord clips. they hold the side wire hooks in from the rim,
     // with their openings toward the rim. the others hold them out from the center, with their
     // openings toward it
@@ -636,12 +680,20 @@ module ScaleBase( scale_r, label, use_cord_clips )
         base_lid_z - DIFFERENCE_CLEARANCE
         ])
         _VersionLabel( label_depth + DIFFERENCE_CLEARANCE );
+
+    // lips on the outside of the wall, that catch the top if it is lifted off
+    for( a = retention_lip_angle_list )
+        rotate([ 0, 0, a ])
+            _BaseRetentionLip( scale_r + wall_width );
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 module ScaleTop( scale_r, label )
 {
+    // the rim of the base is inside the top by base_inset_r
+    base_r = scale_r - base_inset_r;
+
     difference()
     {
         // full base
@@ -682,7 +734,7 @@ module ScaleTop( scale_r, label )
         rotate([ 0, 0, i ])
             translate([
                 -alignment_guide_width / 2,
-                scale_r - alignment_guide_length,
+                base_r - alignment_guide_length,
                 top_lid_z - DIFFERENCE_CLEARANCE
                 ])
                 cube([
@@ -690,6 +742,14 @@ module ScaleTop( scale_r, label )
                     alignment_guide_length - alignment_guide_clearance,
                     alignment_guide_top_z + DIFFERENCE_CLEARANCE
                     ]);
+
+    // lips on the inside of the skirt, that catch the lips on the base if the top is lifted off.
+    // they are modeled where the top sits on the base, then flipped to the way the top is modeled
+    for( a = retention_lip_angle_list )
+        rotate([ 0, 0, a ])
+            translate([ 0, 0, top_rest_z + top_lid_z ])
+                mirror([ 0, 0, 1 ])
+                    _TopRetentionLip( scale_r + wall_width + top_bottom_fit_clearance );
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -741,7 +801,7 @@ module TestRing( scale_r, test_ring_r, label )
                 ])
                 cube([
                     alignment_guide_width,
-                    scale_r - test_ring_r - alignment_guide_clearance,
+                    scale_r - base_inset_r - test_ring_r - alignment_guide_clearance,
                     test_ring_alignment_guide_z
                     ]);
     }
@@ -827,6 +887,64 @@ module _DualCordHooks()
                         cord_z = load_cell_wire_hook_z,
                         arm_thickness = dual_cord_hook_arm_thickness
                         );
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// a lip swept along the rim, centered on 12 o'clock and retention_lip_width wide. the profile is a
+// list of [ radius, z ] points
+module _RetentionLip( profile, rim_r )
+{
+    span = retention_lip_width / rim_r * 180 / PI;
+
+    rotate([ 0, 0, 90 - span / 2 ])
+        rotate_extrude( angle = span )
+            polygon( profile );
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// the lip on the outside of the base wall. the underside slopes up and out, so it prints without
+// support, and the top is a ramp that lets the skirt of the top slide over it
+module _BaseRetentionLip( wall_outer_r )
+{
+    tip_top_z = base_lip_z + retention_lip_length + retention_lip_tip_z;
+
+    assert( tip_top_z < base_z, "the lip on the base doesn't fit under the top of the wall" );
+
+    _RetentionLip(
+        [
+            [ wall_outer_r - wall_width / 2, base_lip_z ],
+            [ wall_outer_r, base_lip_z ],
+            [ wall_outer_r + retention_lip_length, base_lip_z + retention_lip_length ],
+            [ wall_outer_r + retention_lip_length, tip_top_z ],
+            [ wall_outer_r, base_z ],
+            [ wall_outer_r - wall_width / 2, base_z ]
+        ],
+        wall_outer_r
+        );
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// the lip on the inside of the skirt of the top, at the bottom edge of the skirt. the face that
+// catches the lip on the base slopes up and out, parallel to the underside of that lip. modeled
+// where the top sits on the base
+module _TopRetentionLip( skirt_inner_r )
+{
+    tip_z = skirt_bottom_z + retention_lip_tip_z;
+    root_z = tip_z + retention_lip_length;
+
+    _RetentionLip(
+        [
+            [ skirt_inner_r + wall_width / 2, skirt_bottom_z ],
+            [ skirt_inner_r - retention_lip_length, skirt_bottom_z ],
+            [ skirt_inner_r - retention_lip_length, tip_z ],
+            [ skirt_inner_r, root_z ],
+            [ skirt_inner_r + wall_width / 2, root_z ]
+        ],
+        skirt_inner_r
+        );
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
