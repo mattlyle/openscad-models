@@ -127,8 +127,8 @@ holder_z = plate_z + pcb_z + screw_tube_z + back_z;
 
 stylus_bore_r = stylus_d / 2 + stylus_clearance;
 
-// the stylus tube is on the right of the holder, next to its wall, with a wall on its far side;
-// the left gets a solid block this wide to balance it
+// the stylus tube is in the block on the -x side, next to the holder's wall, with a wall on its
+// far side; the +x side gets a solid block this wide to balance it
 side_block_x = stylus_bore_r * 2 + wall;
 
 holder_total_x = holder_x + side_block_x * 2;
@@ -292,7 +292,7 @@ module _SideBlock( x )
 // down from the top end, closed at the bottom; a teardrop so it prints on its side without support
 module _StylusTube()
 {
-    translate([ holder_x + stylus_bore_r, holder_y + DIFFERENCE_CLEARANCE, holder_z / 2 ])
+    translate([ -stylus_bore_r, holder_y + DIFFERENCE_CLEARANCE, holder_z / 2 ])
         rotate([ 90, 0, 0 ])
             linear_extrude( height = stylus_y + DIFFERENCE_CLEARANCE )
                 Teardrop( stylus_bore_r );
