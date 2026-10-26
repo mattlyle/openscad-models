@@ -49,6 +49,15 @@ label_font = "DejaVu Sans:style=Bold";
 label_font_size = 21;
 label_depth = 0.4;
 
+// the version is engraved into the inside face of the right arm, its center this far in front of
+// the back and this far above the plate
+version_label_offset_y = 8;
+version_label_offset_z = 6;
+
+version_label_font = "Liberation Sans:style=Bold";
+version_label_font_size = 6;
+version_label_depth = 0.4;
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // calculations
 
@@ -137,6 +146,9 @@ module MultiboardScrewdriversHolder()
 
         // remove the inset text
         MultiboardScrewdriversHolderLabel( is_cutout = true );
+
+        // remove the version
+        _MultiboardScrewdriversHolderVersionLabel();
     }
 }
 
@@ -160,6 +172,29 @@ module MultiboardScrewdriversHolderLabel( is_cutout = false )
                 font_size = label_font_size,
                 font = label_font,
                 color = is_cutout ? undef : label_color
+                );
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// the version, engraved into the inside face of the right arm; it reads from inside the holder,
+// so it runs toward the front and its extrusion comes back out of the face
+
+module _MultiboardScrewdriversHolderVersionLabel()
+{
+    translate([
+        arm_x + plate_x + version_label_depth,
+        plate_y - version_label_offset_y,
+        plate_z + version_label_offset_z
+        ])
+        rotate([ 90, 0, -90 ])
+            TextLabel(
+                BUILD_SCRIPT_VERSION,
+                depth = version_label_depth + DIFFERENCE_CLEARANCE,
+                font_size = version_label_font_size,
+                font = version_label_font,
+                halign = "center",
+                valign = "center"
                 );
 }
 
