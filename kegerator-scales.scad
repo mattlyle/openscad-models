@@ -179,6 +179,11 @@ retention_lip_width = 10;
 // or 240 degrees, so this has to be more than that
 retention_lip_clearance = 0.8;
 
+// how much shorter the lip on the top is than the one on the base. the top lip is cut off at the tip,
+// and its sloped face stays where it was, so this only lowers how far the two lips overlap, which is
+// how far the skirt has to flex to snap on
+top_retention_lip_trim = 0.3;
+
 // how far the top can lift off the cells before the lips catch
 retention_lip_gap_z = 1.5;
 
@@ -288,6 +293,7 @@ skirt_bottom_z = top_rest_z - top_wall_z;
 // across it. the lips overlap by twice their length less the space
 rim_gap = top_bottom_fit_clearance + base_inset_r;
 retention_lip_length = rim_gap - retention_lip_clearance;
+top_retention_lip_length = retention_lip_length - top_retention_lip_trim;
 
 // where the sloped underside of the lip on the base starts at the wall. it is higher than the lip
 // on the top by what keeps retention_lip_gap_z between the two sloped faces
@@ -942,17 +948,19 @@ module _BaseRetentionLip( wall_outer_r )
 
 // the lip on the inside of the skirt of the top, at the bottom edge of the skirt. the face that
 // catches the lip on the base slopes up and out, parallel to the underside of that lip. modeled
-// where the top sits on the base
+// where the top sits on the base. the lip is shorter than the one on the base by
+// top_retention_lip_trim, so the tip is cut off square and the sloped face stays in line with the one on
+// the base
 module _TopRetentionLip( skirt_inner_r )
 {
-    tip_z = skirt_bottom_z + retention_lip_tip_z;
-    root_z = tip_z + retention_lip_length;
+    root_z = skirt_bottom_z + retention_lip_tip_z + retention_lip_length;
+    tip_z = root_z - top_retention_lip_length;
 
     _RetentionLip(
         [
             [ skirt_inner_r + wall_width / 2, skirt_bottom_z ],
-            [ skirt_inner_r - retention_lip_length, skirt_bottom_z ],
-            [ skirt_inner_r - retention_lip_length, tip_z ],
+            [ skirt_inner_r - top_retention_lip_length, skirt_bottom_z ],
+            [ skirt_inner_r - top_retention_lip_length, tip_z ],
             [ skirt_inner_r, root_z ],
             [ skirt_inner_r + wall_width / 2, root_z ]
         ],
