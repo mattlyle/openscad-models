@@ -75,9 +75,14 @@ co2_extra_r = 8;
 n2_extra_r = 5;
 keg_extra_r = 0;
 
-base_lid_z = 2;
+base_lid_z = 1.2;
 
-top_lid_z = 4;
+// the gap between the underside of the lid and the top of the rim wall of the base. the wall only
+// keeps the top located sideways and carries the guides and the lips, so it can stop short of the
+// lid, and the gap keeps the lid from touching it when the plate bends between the load cells
+rim_wall_gap_z = 1.6;
+
+top_lid_z = 3;
 top_wall_z = 6;
 
 wall_width = 2;
@@ -86,7 +91,7 @@ load_cell_clearance = 0.05;
 load_cell_wall_width = 2.0;
 load_cell_wall_z = 5.0;
 load_cell_offset_y = 5;
-load_cell_ring_z = 1.6;
+load_cell_ring_z = 1.0;
 load_cell_ring_thickness = 4.0;
 load_cell_clip_xy = 2.0;
 load_cell_clip_z = 1.4;
@@ -253,7 +258,6 @@ BUILD_SCRIPT_VERSION = "v16";
 
 $fn = $preview ? 32 : 512;
 
-base_z = base_lid_z + load_cell_z;
 top_z = top_lid_z + top_wall_z;
 
 load_cell_holder_xy = load_cell_xy + ( load_cell_wall_width + load_cell_clearance ) * 2;
@@ -273,6 +277,9 @@ top_usb_cord_x = usb_cord_x + top_usb_cord_extra_x * 2;
 
 // the height the lid of the top rests at, on the load cells
 top_rest_z = base_lid_z + load_cell_ring_z + load_cell_z;
+
+// the height of the rim wall of the base
+base_z = top_rest_z - rim_wall_gap_z;
 
 // the bottom edge of the skirt of the top, resting on the cells
 skirt_bottom_z = top_rest_z - top_wall_z;
@@ -910,7 +917,13 @@ module _BaseRetentionLip( wall_outer_r )
 {
     tip_top_z = base_lip_z + retention_lip_length + retention_lip_tip_z;
 
-    assert( tip_top_z < base_z, "the lip on the base doesn't fit under the top of the wall" );
+    // the ramp on top of the lip has to be steep enough, about 30 degrees or more, for the skirt of
+    // the top to slide over it. if the wall is lowered too far, lower the lips by making the skirt
+    // of the top longer (top_wall_z)
+    assert(
+        base_z - tip_top_z >= retention_lip_length * tan( 30 ),
+        "the wall is too low for the ramp on the lip on the base"
+        );
 
     _RetentionLip(
         [
