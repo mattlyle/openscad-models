@@ -250,8 +250,8 @@ version_font_size = 6;
 // space between the wall and the label on the base
 base_label_offset_y = 5;
 
-// THIS IS AUTO UPDATED BY THE BUILD SCRIPT - DO NOT EDIT
-BUILD_SCRIPT_VERSION = "v16";
+// the build script passes in the real version when it renders, so leave this as a placeholder
+BUILD_SCRIPT_VERSION = "vXX";
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // calculations
