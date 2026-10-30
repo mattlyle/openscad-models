@@ -78,8 +78,8 @@ keg_extra_r = 0;
 base_lid_z = 1.2;
 
 // the gap between the underside of the lid and the top of the rim wall of the base. the wall only
-// keeps the top located sideways and carries the guides and the lips, so it can stop short of the
-// lid, and the gap keeps the lid from touching it when the plate bends between the load cells
+// keeps the top located sideways and carries the lips, so it can stop short of the lid, and the gap
+// keeps the lid from touching it when the plate bends between the load cells
 rim_wall_gap_z = 1.6;
 
 top_lid_z = 3;
@@ -117,8 +117,10 @@ cord_hook_arm_extra = 1;
 // how far the arm of a cord hook is tilted up from its post, so it isn't a flat overhang to print
 cord_hook_arm_angle = 30;
 
-// distance from the center to the outer face of the side wire hooks, just inside the alignment
-// guides
+// where the side wire hooks are around the rim, at 12, 3 and 9 o'clock
+side_wire_hook_angle_list = [ -90, 0, 90 ];
+
+// distance from the center to the outer face of the side wire hooks
 side_wire_hook_r = 65;
 
 // the same hooks on the keg scales, but measured in from the rim instead of out from the center, so
@@ -165,12 +167,6 @@ esp32_antenna_cutout_x = 4.0;
 esp32_clip_xy = 3.0;
 esp32_clip_z = 1.8;
 
-alignment_guide_length = 5;
-alignment_guide_width = 2.0;
-alignment_guide_clearance = 0.5;
-alignment_guide_angle_list = [ -90, 0, 90 ];
-alignment_guide_top_z = 6;
-
 // how far the rim of the base is moved in from where the top would have it, so the lips that hold
 // the two together can pass each other. the top stays the same size
 base_inset_r = 1.8;
@@ -182,9 +178,8 @@ retention_lip_angle_list = [ 0, 120, 240 ];
 // how wide each lip is along the rim
 retention_lip_width = 10;
 
-// how far the tip of each lip stays from the wall it passes, so the top can slide without the lips
-// touching. the guides let the top move 0.5 mm in x and in y, which is 0.68 mm toward a lip at 120
-// or 240 degrees, so this has to be more than that
+// how far the tip of each lip stays from the wall it passes, which is how far the top can slide
+// sideways before a lip touches
 retention_lip_clearance = 0.8;
 
 // how much shorter the lip on the top is than the one on the base. the top lip is cut off at the tip,
@@ -204,7 +199,6 @@ test_ring_n2_tank_r = 65;
 
 test_ring_width = 18;
 test_ring_z = 6;
-test_ring_alignment_guide_z = 10;
 test_ring_label_font_size = 8;
 test_ring_label_offset_y = 1;
 
@@ -458,9 +452,9 @@ else if( render_mode == "print-3mf-n2-top" )
 }
 else if( render_mode == "print-test-ring" )
 {
-    // TestRing( keg_scale_r, test_ring_keg_r, keg_1_label );
-    TestRing( co2_scale_r, test_ring_co2_tank_r, co2_tank_label );
-    // TestRing( n2_scale_r, test_ring_n2_tank_r, n2_tank_label );
+    // TestRing( test_ring_keg_r, keg_1_label );
+    TestRing( test_ring_co2_tank_r, co2_tank_label );
+    // TestRing( test_ring_n2_tank_r, n2_tank_label );
 }
 else if( render_mode == "print-soldering-jig" )
 {
@@ -509,7 +503,7 @@ module PreviewTestRingRow( scale_r, test_ring_r, label, use_cord_clips )
     // translate([ 0, 0, 18 ])
     translate([ 0, 0, 30 ])
         rotate([ 0, 180, 0 ])
-            TestRing( scale_r, test_ring_r, label );
+            TestRing( test_ring_r, label );
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -612,8 +606,8 @@ module ScaleBase( top_r, label, use_cord_clips )
             rotate([ 0, 0, -side * 90 ])
                 _DualCordHooks();
 
-    // side wire hooks, just inside the alignment guides
-    for( i = alignment_guide_angle_list )
+    // side wire hooks
+    for( i = side_wire_hook_angle_list )
         rotate([ 0, 0, i ])
             translate([
                 ( side_wire_hooks_face_rim ? -1 : 1 ) * cord_hook_width / 2,
@@ -622,49 +616,6 @@ module ScaleBase( top_r, label, use_cord_clips )
                 ])
                 rotate([ 0, 0, side_wire_hooks_face_rim ? -90 : 90 ])
                     _CordHook();
-
-    // alignment guides
-    for( i = alignment_guide_angle_list )
-    {
-        // center
-        // #rotate([ 0, 0, i ])
-        //     translate([
-        //         -alignment_guide_width / 2,
-        //         scale_r - alignment_guide_length,
-        //         base_lid_z
-        //         ])
-        //         cube([
-        //             alignment_guide_width,
-        //             alignment_guide_length,
-        //             base_z - base_lid_z
-        //             ]);
-
-        // left
-        rotate([ 0, 0, i ])
-            translate([
-                -alignment_guide_width / 2 - alignment_guide_width - alignment_guide_clearance,
-                scale_r - alignment_guide_length,
-                base_lid_z
-                ])
-                cube([
-                    alignment_guide_width,
-                    alignment_guide_length,
-                    base_z - base_lid_z
-                    ]);
-        
-        // right
-        rotate([ 0, 0, i ])
-            translate([
-                alignment_guide_width / 2 + alignment_guide_clearance,
-                scale_r - alignment_guide_length,
-                base_lid_z
-                ])
-                cube([
-                    alignment_guide_width,
-                    alignment_guide_length,
-                    base_z - base_lid_z
-                    ]);
-    }
 
     // raised label on the floor, opposite the ESP32 holder
     translate([
@@ -703,9 +654,6 @@ module ScaleBase( top_r, label, use_cord_clips )
 
 module ScaleTop( scale_r, label )
 {
-    // the rim of the base is inside the top by base_inset_r
-    base_r = scale_r - base_inset_r;
-
     difference()
     {
         // full base
@@ -743,20 +691,6 @@ module ScaleTop( scale_r, label )
     translate([ 0, 0, top_lid_z - DIFFERENCE_CLEARANCE ])
         _VersionLabel( label_depth + DIFFERENCE_CLEARANCE );
 
-    // alignment guides, between the pairs of guides on the base and clear of its rim
-    for( i = alignment_guide_angle_list )
-        rotate([ 0, 0, i ])
-            translate([
-                -alignment_guide_width / 2,
-                base_r - alignment_guide_length,
-                top_lid_z - DIFFERENCE_CLEARANCE
-                ])
-                cube([
-                    alignment_guide_width,
-                    alignment_guide_length - alignment_guide_clearance,
-                    alignment_guide_top_z + DIFFERENCE_CLEARANCE
-                    ]);
-
     // lips on the inside of the skirt, that catch the lips on the base if the top is lifted off.
     // they are modeled where the top sits on the base, then flipped to the way the top is modeled
     for( a = retention_lip_angle_list )
@@ -768,7 +702,7 @@ module ScaleTop( scale_r, label )
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-module TestRing( scale_r, test_ring_r, label )
+module TestRing( test_ring_r, label )
 {
     difference()
     {
@@ -803,21 +737,6 @@ module TestRing( scale_r, test_ring_r, label )
             ])
             mirror([ 1, 0, 0 ])
                 _VersionLabel( label_depth + DIFFERENCE_OFFSET );
-    }
-
-    for( i = alignment_guide_angle_list )
-    {
-        rotate([ 0, 0, i ])
-            translate([
-                -alignment_guide_width / 2,
-                test_ring_r - alignment_guide_clearance,
-                0
-                ])
-                cube([
-                    alignment_guide_width,
-                    scale_r - base_inset_r - test_ring_r - alignment_guide_clearance,
-                    test_ring_alignment_guide_z
-                    ]);
     }
 }
 
