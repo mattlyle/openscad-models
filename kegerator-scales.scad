@@ -138,8 +138,10 @@ cord_hook_arm_extra = 1;
 // how far the arm of a cord hook is tilted up from its post, so it isn't a flat overhang to print
 cord_hook_arm_angle = 30;
 
-// where the side wire hooks are around the rim, at 12, 3 and 9 o'clock
+// the side wire hooks are in pairs around the rim, one on each side of 12, 3 and 9 o'clock, so they
+// stay clear of the alignment guides there. this is how far each hook of a pair is turned from it
 side_wire_hook_angle_list = [ -90, 0, 90 ];
+side_wire_hook_spread_angle = 15;
 
 // how far in from the rim the outer face of the side wire hooks is, so they follow the rim out when
 // the scale is bigger
@@ -653,9 +655,9 @@ module ScaleBase( top_r, label, use_cord_clips )
             rotate([ 0, 0, -side * 90 ])
                 _DualCordHooks();
 
-    // side wire hooks
-    for( i = side_wire_hook_angle_list )
-        rotate([ 0, 0, i ])
+    // side wire hooks, a pair around each alignment guide
+    for( i = side_wire_hook_angle_list, side = [ -1, 1 ] )
+        rotate([ 0, 0, i + side * side_wire_hook_spread_angle ])
             translate([
                 -cord_hook_width / 2,
                 side_wire_hook_outer_r - side_wire_hook_outer_y,
