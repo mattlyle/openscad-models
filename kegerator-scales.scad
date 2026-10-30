@@ -78,10 +78,16 @@ keg_extra_r = 0;
 base_lid_z = 1.2;
 
 // the gap between the top of the rim wall of the base and the height the pads of the top rest at, on
-// the load cells. the lid is another top_pad_z higher. the wall only keeps the top located sideways
-// and carries the lips, so it can stop short of the top, and the gap keeps the top from touching it
-// when the plate bends between the load cells
+// the load cells. the lid is another top_pad_z higher, which is what min_lid_rim_gap_z is checked
+// against. the wall only keeps the top located sideways and carries the lips, so it can stop short
+// of the top, and the gap keeps the top from touching it when the plate bends between the load cells
 rim_wall_gap_z = 1.6;
+
+// the least the lid may be above the top of the rim wall, which is rim_wall_gap_z plus top_pad_z. if
+// the lid bends far enough to touch the wall, some of the weight goes down the wall instead of
+// through the load cells. the scale then reads low, and lower the heavier the load. a good scale
+// reads about 10,600 counts per lb, so if the counts per lb come out far below that, look here first
+min_lid_rim_gap_z = 2;
 
 top_lid_z = 3;
 top_wall_z = 6;
@@ -296,6 +302,17 @@ top_rest_z = base_lid_z + load_cell_ring_z + load_cell_z;
 
 // the height of the rim wall of the base
 base_z = top_rest_z - rim_wall_gap_z;
+
+// how far the lid is above the top of the rim wall, with the pads holding it up
+lid_rim_gap_z = rim_wall_gap_z + top_pad_z;
+
+assert(
+    lid_rim_gap_z >= min_lid_rim_gap_z,
+    str(
+        "the lid is only ", lid_rim_gap_z, " mm above the rim wall, and has to be at least ",
+        min_lid_rim_gap_z, " mm, or it can touch the wall and carry weight past the load cells"
+        )
+    );
 
 // the bottom edge of the skirt of the top, resting on the cells
 skirt_bottom_z = top_rest_z - top_wall_z;
