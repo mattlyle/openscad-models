@@ -251,7 +251,7 @@ label_area_y = 12;
 version_font_size = 10;
 
 // space between the weight module holder and the label above it, and the version below it
-base_label_gap_y = 3;
+base_label_gap_y = 2;
 
 // the build script passes in the real version when it renders, so leave this as a placeholder
 BUILD_SCRIPT_VERSION = "vXX";
