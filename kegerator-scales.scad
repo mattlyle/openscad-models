@@ -148,8 +148,8 @@ cord_hook_width = 4;
 // each other. this is the space between the tips of the arms
 dual_cord_hook_gap = 3.6;
 
-// how thick the arms of the dual cord clips are. thinner than the posts, so the clips stay low
-dual_cord_hook_arm_thickness = 1.2;
+// how thick the arms of the cord hooks are. thinner than the posts, so the hooks stay low
+cord_hook_arm_thickness = 1.2;
 
 weight_module_offset_z = 1.0;
 
@@ -278,10 +278,6 @@ $fn = $preview ? 32 : 512;
 top_z = top_lid_z + top_pad_z + top_wall_z;
 
 load_cell_holder_xy = load_cell_xy + ( load_cell_wall_width + load_cell_clearance ) * 2;
-
-// the cord hooks are as tall as the weight module holder walls, and are as wide as the load cell
-// wire hooks. the gap under the arm is whatever height is left over
-weight_module_cord_hook_z = weight_module_wall_z - load_cell_wall_width - cord_clip_clearance;
 
 // from the middle of the cord to the post of a cord hook, which is where the hooks are placed from
 cord_hook_inner_x = load_cell_wire_hook_x / 2 + cord_clip_clearance;
@@ -819,18 +815,18 @@ module _VersionLabel( depth )
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 // a cord hook at the size used on the scale, with its post on the +x side and the cord along y
-module _CordHook( cord_z = weight_module_cord_hook_z, arm_thickness = load_cell_wall_width )
+module _CordHook()
 {
     CordHook(
         cord_width = load_cell_wire_hook_x,
-        cord_z = cord_z,
+        cord_z = load_cell_wire_hook_z,
         wall_thickness = load_cell_wall_width,
         length = cord_hook_width,
         show_preview = false,
         clearance = cord_clip_clearance,
         arm_extra = cord_hook_arm_extra,
         arm_angle = cord_hook_arm_angle,
-        arm_thickness = arm_thickness
+        arm_thickness = cord_hook_arm_thickness
         );
 }
 
@@ -848,10 +844,7 @@ module _DualCordHooks()
                     0,
                     0
                     ])
-                    _CordHook(
-                        cord_z = load_cell_wire_hook_z,
-                        arm_thickness = dual_cord_hook_arm_thickness
-                        );
+                    _CordHook();
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
