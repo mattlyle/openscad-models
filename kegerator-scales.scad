@@ -185,6 +185,14 @@ esp32_antenna_cutout_x = 4.0;
 esp32_clip_xy = 3.0;
 esp32_clip_z = 1.8;
 
+// the alignment guides: a pair of ribs on the inside of the base wall, and a tongue on the top that
+// drops between them, so the top can only slide alignment_guide_clearance each way. at 12, 3 and 9
+// o'clock
+alignment_guide_length = 5;
+alignment_guide_width = 2.0;
+alignment_guide_clearance = 0.5;
+alignment_guide_angle_list = [ -90, 0, 90 ];
+
 // how far the rim of the base is moved in from where the top would have it, so the lips that hold
 // the two together can pass each other. the top stays the same size
 base_inset_r = 1.8;
@@ -198,8 +206,8 @@ retention_lip_angle_list = [ 60, 180, 300 ];
 // cutout in the top on the CO2 scale
 retention_lip_width = 8;
 
-// how far the tip of each lip stays from the wall it passes, which is how far the top can slide
-// sideways before a lip touches
+// how far the tip of each lip stays from the wall it passes, so the top can slide without the lips
+// touching
 retention_lip_clearance = 0.8;
 
 // how much shorter the lip on the top is than the one on the base. the top lip is cut off at the tip,
@@ -335,6 +343,14 @@ assert(
         " mm, so they have to be at least ", ( rim_gap + load_cell_dome_d / 2 ) * 2, " mm wide"
         )
     );
+
+// the guides let the top slide alignment_guide_clearance in x and in y, which is at most that times
+// sqrt( 2 ) in any direction, so a lip must never be closer than that to the wall it passes
+assert(
+    retention_lip_clearance > alignment_guide_clearance * sqrt( 2 ),
+    "the alignment guides let the top slide far enough for the retention lips to rub"
+    );
+
 retention_lip_length = rim_gap - retention_lip_clearance;
 top_retention_lip_length = retention_lip_length - top_retention_lip_trim;
 
@@ -648,6 +664,21 @@ module ScaleBase( top_r, label, use_cord_clips )
                 rotate([ 0, 0, -90 ])
                     _CordHook();
 
+    // alignment guides, a pair of ribs on each side of where the tongue on the top drops in
+    for( i = alignment_guide_angle_list )
+        for( side = [ -1, 1 ] )
+            rotate([ 0, 0, i ])
+                translate([
+                    side * ( alignment_guide_width + alignment_guide_clearance ) - alignment_guide_width / 2,
+                    scale_r - alignment_guide_length,
+                    base_lid_z - DIFFERENCE_CLEARANCE
+                    ])
+                    cube([
+                        alignment_guide_width,
+                        alignment_guide_length + DIFFERENCE_CLEARANCE,
+                        base_z - base_lid_z + DIFFERENCE_CLEARANCE
+                        ]);
+
     // raised label on the floor, centered above the weight module holder
     translate([
         -label_area_x / 2,
@@ -735,6 +766,10 @@ module ScaleTop( scale_r, label )
                 ])
                 cube([ top_pad_xy, top_pad_xy, top_pad_z + DIFFERENCE_CLEARANCE ]);
 
+    // alignment guide tongues, down to the bottom edge of the skirt
+    translate([ 0, 0, top_lid_z ])
+        _AlignmentGuideTongues( scale_r - base_inset_r, top_pad_z + top_wall_z );
+
     // lips on the inside of the skirt, that catch the lips on the base if the top is lifted off.
     // they are modeled where the top sits on the base, then flipped to the way the top is modeled
     for( a = retention_lip_angle_list )
@@ -782,6 +817,25 @@ module TestRing( test_ring_r, label )
             mirror([ 1, 0, 0 ])
                 _VersionLabel( label_depth + DIFFERENCE_OFFSET );
     }
+
+    // an arm out to the base wall at each alignment guide, as thick as the ring, with a tongue on the
+    // end that drops between the ribs on the base as far as the one on the top does
+    base_r = scale_r - base_inset_r;
+    for( i = alignment_guide_angle_list )
+        rotate([ 0, 0, i ])
+            translate([
+                -alignment_guide_width / 2,
+                test_ring_r - DIFFERENCE_CLEARANCE,
+                0
+                ])
+                cube([
+                    alignment_guide_width,
+                    base_r - alignment_guide_clearance - test_ring_r + DIFFERENCE_CLEARANCE,
+                    test_ring_z
+                    ]);
+
+    translate([ 0, 0, test_ring_z ])
+        _AlignmentGuideTongues( base_r, top_wall_z );
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -826,6 +880,26 @@ module _VersionLabel( depth )
             font = label_font,
             color = undef
             );
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// the tongues of the alignment guides, hanging this deep from z = 0 on a part that is modeled upside
+// down, and ending alignment_guide_clearance short of the inside of the base wall at base_r
+module _AlignmentGuideTongues( base_r, depth )
+{
+    for( i = alignment_guide_angle_list )
+        rotate([ 0, 0, i ])
+            translate([
+                -alignment_guide_width / 2,
+                base_r - alignment_guide_length,
+                -DIFFERENCE_CLEARANCE
+                ])
+                cube([
+                    alignment_guide_width,
+                    alignment_guide_length - alignment_guide_clearance,
+                    depth + DIFFERENCE_CLEARANCE
+                    ]);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
