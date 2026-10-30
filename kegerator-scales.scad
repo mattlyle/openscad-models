@@ -77,13 +77,20 @@ keg_extra_r = 0;
 
 base_lid_z = 1.2;
 
-// the gap between the underside of the lid and the top of the rim wall of the base. the wall only
-// keeps the top located sideways and carries the lips, so it can stop short of the lid, and the gap
-// keeps the lid from touching it when the plate bends between the load cells
+// the gap between the top of the rim wall of the base and the height the pads of the top rest at, on
+// the load cells. the lid is another top_pad_z higher. the wall only keeps the top located sideways
+// and carries the lips, so it can stop short of the top, and the gap keeps the top from touching it
+// when the plate bends between the load cells
 rim_wall_gap_z = 1.6;
 
 top_lid_z = 3;
 top_wall_z = 6;
+
+// the pads on the underside of the lid are the only part of the top that touches the load cells. each
+// is a square centered over a cell, this tall and this wide. the skirt is this much longer, so its
+// bottom edge stays where it was and the lips still meet the ones on the base
+top_pad_z = 1;
+top_pad_xy = 12;
 
 wall_width = 2;
 
@@ -91,6 +98,7 @@ load_cell_clearance = 0.05;
 load_cell_wall_width = 2.0;
 load_cell_wall_z = 5.0;
 load_cell_offset_y = 5;
+load_cell_angle_list = [ 45, 135, 225, 315 ];
 load_cell_ring_z = 1.0;
 load_cell_ring_thickness = 4.0;
 load_cell_clip_xy = 2.0;
@@ -261,7 +269,7 @@ BUILD_SCRIPT_VERSION = "vXX";
 
 $fn = $preview ? 32 : 512;
 
-top_z = top_lid_z + top_wall_z;
+top_z = top_lid_z + top_pad_z + top_wall_z;
 
 load_cell_holder_xy = load_cell_xy + ( load_cell_wall_width + load_cell_clearance ) * 2;
 
@@ -283,7 +291,7 @@ top_usb_cord_x = usb_cord_x + top_usb_cord_extra_x * 2;
 load_cell_midway_angle = 90 / 2;
 esp32_turn_angle = load_cell_midway_angle - esp32_angle_from_left_cell;
 
-// the height the lid of the top rests at, on the load cells
+// the height the pads of the top rest at, on the load cells
 top_rest_z = base_lid_z + load_cell_ring_z + load_cell_z;
 
 // the height of the rim wall of the base
@@ -557,7 +565,7 @@ module ScaleBase( top_r, label, use_cord_clips )
     }
 
     // add back the load cell holders
-    for( i = [ 45, 135, 225, 315 ])
+    for( i = load_cell_angle_list )
     {
         rotate([ 0, 0, i ])
             translate([
@@ -687,11 +695,22 @@ module ScaleTop( scale_r, label )
     translate([ 0, 0, top_lid_z - DIFFERENCE_CLEARANCE ])
         _VersionLabel( label_depth + DIFFERENCE_CLEARANCE );
 
+    // pads on the underside, centered over each load cell, so the top rests on the cells and nowhere
+    // else. the cells are the same flipped over, so they need no mirroring
+    for( i = load_cell_angle_list )
+        rotate([ 0, 0, i ])
+            translate([
+                -top_pad_xy / 2,
+                scale_r - base_inset_r - load_cell_offset_y - load_cell_holder_xy / 2 - top_pad_xy / 2,
+                top_lid_z - DIFFERENCE_CLEARANCE
+                ])
+                cube([ top_pad_xy, top_pad_xy, top_pad_z + DIFFERENCE_CLEARANCE ]);
+
     // lips on the inside of the skirt, that catch the lips on the base if the top is lifted off.
     // they are modeled where the top sits on the base, then flipped to the way the top is modeled
     for( a = retention_lip_angle_list )
         rotate([ 0, 0, a ])
-            translate([ 0, 0, top_rest_z + top_lid_z ])
+            translate([ 0, 0, top_rest_z + top_pad_z + top_lid_z ])
                 mirror([ 0, 0, 1 ])
                     _TopRetentionLip( scale_r + wall_width + top_bottom_fit_clearance );
 }
