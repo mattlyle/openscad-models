@@ -30,6 +30,11 @@ staged, or not added to git yet), so every version comes from a commit: commit f
 changes in the worktree don't matter. A dry run skips this check, so it can be used to see what the next
 version would be at any time. Pass --allow-uncommitted to build anyway.
 
+Once a build is written, the commit it was made from is tagged with its version, like kegerator-scales-v23 (an
+annotated tag, pushed like any other). A build with uncommitted changes isn't tagged, since the commit isn't what
+it was made from. A tag that can't be made, because it already exists for example, is reported, and the build
+stays.
+
 A build is refused when nothing has changed since the last one: a fingerprint of the model, every
 file it includes or uses, and the OpenSCAD version is kept with the version, and a build whose
 fingerprint matches the last build's (whose folder is still there) stops before rendering anything.
@@ -498,6 +503,19 @@ def CurrentCommit( model_path ):
 ########################################################################################################################
 
 
+def TagBuild( model_path, tag_name ):
+    """Tags the commit the model is at with the build's version. Returns what happened, to print, since a tag that
+    can't be made never undoes a build that has already been written."""
+    directory = model_path.resolve().parent
+    if not Git( directory, "rev-parse", "HEAD" ):
+        return "not tagged, because %s isn't in a git repository" % model_path.name
+    if Git( directory, "tag", "--annotate", "--message", tag_name, tag_name ) is None:
+        return "could not tag the commit %s (does the tag already exist?)" % tag_name
+    return "tagged the commit %s" % tag_name
+
+########################################################################################################################
+
+
 def BuildExists( output_dir, folder_name ):
     return any( path.name == folder_name for path in BuildEntries( output_dir ) )
 
@@ -641,6 +659,15 @@ def Build( dry_run, force, allow_uncommitted, model_path, model_name, print_mode
                 shutil.rmtree( build_dir )
                 raise
 
+    # the tag has the same name as the build folder, like kegerator-scales-v23
+    tag_name = BuildFolderName( model_name, version )
+    if dry_run:
+        tag_message = "would tag the commit %s" % tag_name
+    elif UncommittedFiles( files ):
+        tag_message = "not tagged, because it was built with uncommitted changes"
+    else:
+        tag_message = TagBuild( model_path, tag_name )
+
     print()
     verb = "would write" if dry_run else "wrote"
     for _, target in rendered:
@@ -650,6 +677,7 @@ def Build( dry_run, force, allow_uncommitted, model_path, model_name, print_mode
         print(
             '  %s = "%s" %s the renders (the .scad file is not changed)'
             % ( VERSION_VARIABLE, VersionLabel( version ), "would be passed to" if dry_run else "was passed to" ) )
+    print( "  " + tag_message )
     print()
     print( "%sversion: %s %s" % ( dry_run_prefix, model_name, VersionLabel( version ) ) )
 
