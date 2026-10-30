@@ -190,11 +190,13 @@ esp32_clip_z = 1.8;
 base_inset_r = 1.8;
 
 // the retention lips: small wedges that catch if the top is lifted off the base. one on the outside
-// of the base wall, and one on the inside of the skirt of the top, lower down
-retention_lip_angle_list = [ 0, 120, 240 ];
+// of the base wall, and one on the inside of the skirt of the top, lower down. at 2, 6 and 10 o'clock,
+// so none is at 12 o'clock
+retention_lip_angle_list = [ 60, 180, 300 ];
 
-// how wide each lip is along the rim
-retention_lip_width = 10;
+// how wide each lip is along the rim. narrow enough that the one at 6 o'clock stays clear of the usb
+// cutout in the top on the CO2 scale
+retention_lip_width = 8;
 
 // how far the tip of each lip stays from the wall it passes, which is how far the top can slide
 // sideways before a lip touches
