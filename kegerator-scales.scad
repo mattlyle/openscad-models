@@ -223,10 +223,8 @@ retention_lip_gap_z = 1.5;
 // the flat face on the tip of each lip, so the tip isn't a sharp edge
 retention_lip_tip_z = 0.4;
 
-test_ring_keg_r = 95;
-test_ring_co2_tank_r = 50;
-test_ring_n2_tank_r = 65;
-
+// the test ring is a top cut down to a ring with the same pads, centered over them, so you can see
+// where the pads press on the load cells
 test_ring_width = 18;
 test_ring_z = 6;
 test_ring_label_font_size = 8;
@@ -401,7 +399,7 @@ if( render_mode == "preview" )
 
     // test top row
     translate([ 0, -250, 0 ])
-        PreviewTestRingRow( co2_scale_r, test_ring_co2_tank_r, co2_tank_label, false );
+        PreviewTestRingRow( keg_scale_r, keg_2_label, true );
 
     // soldering jig, below the test top row
     translate([ 0, -500, 0 ])
@@ -509,9 +507,9 @@ else if( render_mode == "print-3mf-n2-top" )
 }
 else if( render_mode == "print-test-ring" )
 {
-    // TestRing( test_ring_keg_r, keg_1_label );
-    TestRing( test_ring_co2_tank_r, co2_tank_label );
-    // TestRing( test_ring_n2_tank_r, n2_tank_label );
+    TestRing( keg_scale_r, keg_2_label );
+    // TestRing( co2_scale_r, co2_tank_label );
+    // TestRing( n2_scale_r, n2_tank_label );
 }
 else if( render_mode == "print-soldering-jig" )
 {
@@ -553,14 +551,14 @@ module PreviewRow( scale_r, label, use_cord_clips )
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-module PreviewTestRingRow( scale_r, test_ring_r, label, use_cord_clips )
+module PreviewTestRingRow( scale_r, label, use_cord_clips )
 {
     ScaleBase( scale_r, label, use_cord_clips );
 
     // translate([ 0, 0, 18 ])
     translate([ 0, 0, 30 ])
         rotate([ 0, 180, 0 ])
-            TestRing( test_ring_r, label );
+            TestRing( scale_r, label );
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -752,21 +750,9 @@ module ScaleTop( scale_r, label )
     translate([ 0, 0, top_lid_z - DIFFERENCE_CLEARANCE ])
         _VersionLabel( label_depth + DIFFERENCE_CLEARANCE );
 
-    // pads on the underside, centered over the dome on each load cell, so the top rests on the cells
-    // and nowhere else. the cells are the same flipped over, so they need no mirroring
-    for( i = load_cell_angle_list )
-        rotate([ 0, 0, i ])
-            translate([
-                -top_pad_xy / 2,
-                scale_r
-                    - base_inset_r
-                    - load_cell_offset_y
-                    - load_cell_holder_xy
-                    + load_cell_dome_holder_y
-                    - top_pad_xy / 2,
-                top_lid_z - DIFFERENCE_CLEARANCE
-                ])
-                cube([ top_pad_xy, top_pad_xy, top_pad_z + DIFFERENCE_CLEARANCE ]);
+    // pads on the underside, so the top rests on the cells and nowhere else
+    translate([ 0, 0, top_lid_z ])
+        _TopPads( scale_r );
 
     // alignment guide tongues, down to the bottom edge of the skirt
     translate([ 0, 0, top_lid_z ])
@@ -783,8 +769,11 @@ module ScaleTop( scale_r, label )
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-module TestRing( test_ring_r, label )
+module TestRing( scale_r, label )
 {
+    // centered over the pads
+    test_ring_r = _TopPadCenterR( scale_r ) + test_ring_width / 2;
+
     difference()
     {
         cylinder(
@@ -837,7 +826,36 @@ module TestRing( test_ring_r, label )
                     ]);
 
     translate([ 0, 0, test_ring_z ])
-        _AlignmentGuideTongues( base_r, top_wall_z );
+    {
+        _TopPads( scale_r );
+        _AlignmentGuideTongues( base_r, top_pad_z + top_wall_z );
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// the distance from the center to the middle of each pad on the top, which is over the dome on a load cell
+function _TopPadCenterR( scale_r ) =
+    scale_r
+    - base_inset_r
+    - load_cell_offset_y
+    - load_cell_holder_xy
+    + load_cell_dome_holder_y;
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// the pads that rest on the load cells, standing up from z = 0 on a part that is modeled upside down.
+// the cells are the same flipped over, so they need no mirroring
+module _TopPads( scale_r )
+{
+    for( i = load_cell_angle_list )
+        rotate([ 0, 0, i ])
+            translate([
+                -top_pad_xy / 2,
+                _TopPadCenterR( scale_r ) - top_pad_xy / 2,
+                -DIFFERENCE_CLEARANCE
+                ])
+                cube([ top_pad_xy, top_pad_xy, top_pad_z + DIFFERENCE_CLEARANCE ]);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
