@@ -600,23 +600,6 @@ module ScaleBase( top_r, label, use_cord_clips )
         ])
         _WeightModuleHolder();
 
-    // cord hooks just above and below the weight module holder, centered on it, to keep the wires
-    // from pushing up into the top. the cord runs side to side, and each hook's post is on the
-    // holder side, so its opening faces away from the holder
-    for( side = [ -1, 1 ] )
-        translate([
-            -side * cord_hook_width / 2,
-            side * (
-                weight_module_holder_y / 2
-                + weight_module_cord_clip_gap
-                + cord_hook_inner_x
-                + load_cell_wall_width
-                ),
-            base_lid_z - DIFFERENCE_CLEARANCE
-            ])
-            rotate([ 0, 0, -side * 90 ])
-                _CordHook();
-
     // a pair of cord hooks to the left and to the right of the weight module holder, standing on
     // either side of the cord. the cord runs through them side to side, level with the middle of
     // the holder
