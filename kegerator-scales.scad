@@ -108,7 +108,8 @@ load_cell_angle_list = [ 45, 135, 225, 315 ];
 
 // the dome on top of each load cell, which is its highest point and where the load goes in. it is
 // centered side to side, and its center is this far from the edge the wires come out of, which faces
-// the center of the scale
+// the center of the scale. the rivet heads on either side of it are 2+ mm lower, so a flat pad only
+// ever touches the dome
 load_cell_dome_y = 13;
 load_cell_dome_d = 5;
 load_cell_ring_z = 1.0;
