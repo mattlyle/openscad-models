@@ -112,8 +112,16 @@ load_cell_angle_list = [ 45, 135, 225, 315 ];
 // ever touches the dome
 load_cell_dome_y = 13;
 load_cell_dome_d = 5;
-load_cell_ring_z = 1.0;
 load_cell_ring_thickness = 4.0;
+
+// each load cell sits on a ring this tall, and the floor inside the ring is cut down by the pocket, so the
+// rivet heads under the middle of the cell, which stick out this far below its frame (measured), have
+// room to move down as the cell bends. if they touch the floor, the load goes into the base instead of
+// through the cell, and the scale reads low, lower the heavier the load
+load_cell_ring_z = 1.4;
+load_cell_floor_pocket_z = 0.4;
+load_cell_rivet_z = 0.93;
+min_load_cell_rivet_clearance = 0.75;
 load_cell_clip_xy = 2.0;
 load_cell_clip_z = 1.4;
 load_cell_rounding_r = 5.0;
@@ -292,6 +300,21 @@ $fn = $preview ? 32 : 512;
 top_z = top_lid_z + top_pad_z + top_wall_z;
 
 load_cell_holder_xy = load_cell_xy + ( load_cell_wall_width + load_cell_clearance ) * 2;
+
+// the opening inside the ring a load cell sits on, which the floor pocket is cut under
+load_cell_center_cutout_xy = load_cell_xy + load_cell_clearance * 2 - load_cell_ring_thickness * 2;
+
+load_cell_rivet_clearance = load_cell_ring_z + load_cell_floor_pocket_z - load_cell_rivet_z;
+
+assert(
+    load_cell_rivet_clearance >= min_load_cell_rivet_clearance,
+    str(
+        "the rivets under the load cells are only ", load_cell_rivet_clearance, " mm above the floor, and need ",
+        min_load_cell_rivet_clearance, " mm, or they touch it and the scale reads low"
+        )
+    );
+
+assert( load_cell_floor_pocket_z < base_lid_z, "the floor pocket under the load cells cuts through the floor" );
 
 // from the edge of a load cell holder toward the center of the scale to the center of the cell's dome
 load_cell_dome_holder_y = load_cell_wall_width + load_cell_clearance + load_cell_dome_y;
@@ -602,6 +625,20 @@ module ScaleBase( top_r, label, use_cord_clips )
                     wall_width * 2,
                     base_z - base_lid_z + DIFFERENCE_CLEARANCE
                     ]);
+
+        // pockets in the floor under the middle of each load cell, for the rivets
+        for( i = load_cell_angle_list )
+            rotate([ 0, 0, i ])
+                translate([
+                    -load_cell_holder_xy / 2 + load_cell_wall_width + load_cell_ring_thickness,
+                    scale_r - load_cell_holder_xy - load_cell_offset_y + load_cell_wall_width + load_cell_ring_thickness,
+                    base_lid_z - load_cell_floor_pocket_z
+                    ])
+                    cube([
+                        load_cell_center_cutout_xy,
+                        load_cell_center_cutout_xy,
+                        load_cell_floor_pocket_z + DIFFERENCE_CLEARANCE
+                        ]);
     }
 
     // add back the load cell holders
@@ -1057,8 +1094,8 @@ module _LoadCellHolder( use_cord_clips )
             -DIFFERENCE_CLEARANCE
             ])
             cube([
-                load_cell_xy + load_cell_clearance * 2 - load_cell_ring_thickness * 2,
-                load_cell_xy + load_cell_clearance * 2 - load_cell_ring_thickness * 2,
+                load_cell_center_cutout_xy,
+                load_cell_center_cutout_xy,
                 load_cell_wall_z
                 ]);
 
