@@ -149,6 +149,11 @@ esp32_extra_y = 1.1;
 // how far the usb end of the board sticks out past the inside of the base wall, into the cutout
 esp32_poke_y = 1.0;
 
+// the angle around the center from the lower left load cell to the ESP32 and its cord. midway between
+// the two lower cells is 45, and less moves it toward the left cell, leaving more room on its right
+// for the wifi antenna
+esp32_angle_from_left_cell = 36;
+
 // the pads that get wired, counted from the usb end starting at 0, the same on both sides: D1 and
 // D2 on one side, GND and 3V3 on the other
 esp32_wired_pin_list = [ 1, 2 ];
@@ -282,6 +287,11 @@ n2_scale_r = n2_tank_r + n2_extra_r;
 keg_scale_r = keg_r + keg_extra_r;
 
 top_usb_cord_x = usb_cord_x + top_usb_cord_extra_x * 2;
+
+// the load cells are 90 degrees apart, so midway between two of them is 45 from each. the ESP32 and
+// its cord cutouts are turned this far from midway, toward the left cell
+load_cell_midway_angle = 90 / 2;
+esp32_turn_angle = load_cell_midway_angle - esp32_angle_from_left_cell;
 
 // the height the lid of the top rests at, on the load cells
 top_rest_z = base_lid_z + load_cell_ring_z + load_cell_z;
@@ -539,17 +549,18 @@ module ScaleBase( top_r, label, use_cord_clips )
                 h = base_z
                 );
 
-        // cut out the cord
-        translate([
-            -usb_cord_x / 2,
-            -scale_r - wall_width,
-            base_lid_z
-            ])
-            cube([
-                usb_cord_x,
-                wall_width * 2,
-                base_z - base_lid_z + DIFFERENCE_CLEARANCE
-                ]);
+        // cut out the cord, turned toward the left cell with the ESP32
+        rotate([ 0, 0, -esp32_turn_angle ])
+            translate([
+                -usb_cord_x / 2,
+                -scale_r - wall_width,
+                base_lid_z
+                ])
+                cube([
+                    usb_cord_x,
+                    wall_width * 2,
+                    base_z - base_lid_z + DIFFERENCE_CLEARANCE
+                    ]);
     }
 
     // add back the load cell holders
@@ -565,19 +576,21 @@ module ScaleBase( top_r, label, use_cord_clips )
     }
 
     // add back the ESP32 holder, with the usb end of the board poking into the cord cutout. the
-    // board is wider than the cutout, so the holder is clipped at the inside of the wall
-    intersection()
-    {
-        translate([
-            -esp32_holder_x / 2,
-            -scale_r - esp32_poke_y - esp32_wall_width - esp32_clearance,
-            base_lid_z - DIFFERENCE_CLEARANCE
-            ])
-            _ESP32Holder();
+    // board is wider than the cutout, so the holder is clipped at the inside of the wall. turned
+    // toward the left cell, around the center
+    rotate([ 0, 0, -esp32_turn_angle ])
+        intersection()
+        {
+            translate([
+                -esp32_holder_x / 2,
+                -scale_r - esp32_poke_y - esp32_wall_width - esp32_clearance,
+                base_lid_z - DIFFERENCE_CLEARANCE
+                ])
+                _ESP32Holder();
 
-        translate([ -esp32_holder_x, -scale_r, 0 ])
-            cube([ esp32_holder_x * 2, scale_r, base_z ]);
-    }
+            translate([ -esp32_holder_x, -scale_r, 0 ])
+                cube([ esp32_holder_x * 2, scale_r, base_z ]);
+        }
 
     // add back the weight module holder, dead center
     translate([
@@ -725,17 +738,19 @@ module ScaleTop( scale_r, label )
                 h = top_z
                 );
 
-        // cut out the cord, starting outside the skirt so nothing is left of it
-        translate([
-            -top_usb_cord_x / 2,
-            -scale_r - wall_width * 2 - top_bottom_fit_clearance - DIFFERENCE_CLEARANCE,
-            top_lid_z
-            ])
-            cube([
-                top_usb_cord_x,
-                wall_width * 2 + DIFFERENCE_CLEARANCE,
-                top_z - top_lid_z + DIFFERENCE_CLEARANCE
-                ]);
+        // cut out the cord, starting outside the skirt so nothing is left of it. turned the other
+        // way from the base, because the top is flipped over to go on
+        rotate([ 0, 0, esp32_turn_angle ])
+            translate([
+                -top_usb_cord_x / 2,
+                -scale_r - wall_width * 2 - top_bottom_fit_clearance - DIFFERENCE_CLEARANCE,
+                top_lid_z
+                ])
+                cube([
+                    top_usb_cord_x,
+                    wall_width * 2 + DIFFERENCE_CLEARANCE,
+                    top_z - top_lid_z + DIFFERENCE_CLEARANCE
+                    ]);
 
         // inset the label into the face that prints on the bed
         _ScaleTopLabel( label, is_cutout = true );
