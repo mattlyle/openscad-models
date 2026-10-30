@@ -134,12 +134,9 @@ cord_hook_arm_angle = 30;
 // where the side wire hooks are around the rim, at 12, 3 and 9 o'clock
 side_wire_hook_angle_list = [ -90, 0, 90 ];
 
-// distance from the center to the outer face of the side wire hooks
-side_wire_hook_r = 65;
-
-// the same hooks on the keg scales, but measured in from the rim instead of out from the center, so
-// they follow the rim out when the scale is bigger. this is the CO2 scale's distance from its rim
-keg_side_wire_hook_rim_gap = 10.5;
+// how far in from the rim the outer face of the side wire hooks is, so they follow the rim out when
+// the scale is bigger
+side_wire_hook_rim_gap = 10.5;
 
 // how wide the cord hooks are, along the cord
 cord_hook_width = 4;
@@ -533,20 +530,12 @@ module ScaleBase( top_r, label, use_cord_clips )
     // the base is smaller than the top by base_inset_r, which makes room for the retention lips
     scale_r = top_r - base_inset_r;
 
-    // the keg scales are the ones with cord clips. they hold the side wire hooks in from the rim,
-    // with their openings toward the rim. the others hold them out from the center, with their
-    // openings toward it
-    side_wire_hooks_face_rim = use_cord_clips;
+    // the side wire hooks stand in from the rim, with their openings toward it. this is the distance
+    // from the center to their outer face, which is the tip of the arm
+    side_wire_hook_outer_r = scale_r - side_wire_hook_rim_gap;
 
-    // distance from the center to the outer face of those hooks
-    side_wire_hook_outer_r = side_wire_hooks_face_rim
-        ? scale_r - keg_side_wire_hook_rim_gap
-        : side_wire_hook_r;
-
-    // from the middle of the cord to the outer face of those hooks, which is the tip of the arm
-    // when the opening faces the rim, and the post when it faces the center
-    side_wire_hook_outer_y = cord_hook_inner_x
-        + ( side_wire_hooks_face_rim ? cord_hook_arm_extra : load_cell_wall_width );
+    // from the middle of the cord to the outer face of those hooks
+    side_wire_hook_outer_y = cord_hook_inner_x + cord_hook_arm_extra;
 
     difference()
     {
@@ -630,11 +619,11 @@ module ScaleBase( top_r, label, use_cord_clips )
     for( i = side_wire_hook_angle_list )
         rotate([ 0, 0, i ])
             translate([
-                ( side_wire_hooks_face_rim ? -1 : 1 ) * cord_hook_width / 2,
+                -cord_hook_width / 2,
                 side_wire_hook_outer_r - side_wire_hook_outer_y,
                 base_lid_z - DIFFERENCE_CLEARANCE
                 ])
-                rotate([ 0, 0, side_wire_hooks_face_rim ? -90 : 90 ])
+                rotate([ 0, 0, -90 ])
                     _CordHook();
 
     // raised label on the floor, centered above the weight module holder
