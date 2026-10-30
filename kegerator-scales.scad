@@ -242,20 +242,16 @@ keg_3_label = "Keg 3";
 co2_tank_label = "CO₂";
 n2_tank_label = "N₂";
 
-scale_base_label_offset_x = -18;
-scale_base_label_offset_y = -2;
-scale_base_version_label_offset_x = -2;
-scale_base_version_label_offset_y = 15;
-label_font = "Liberation Sans:style=Bold";
+label_font ="Liberation Sans:style=Bold";
 label_font_size_top = 40;
-label_font_size_bottom = 8;
+label_font_size_bottom = 10;
 label_depth = 0.5;
 label_area_x = 40;
 label_area_y = 12;
-version_font_size = 6;
+version_font_size = 10;
 
-// space between the wall and the label on the base
-base_label_offset_y = 5;
+// space between the weight module holder and the label above it, and the version below it
+base_label_gap_y = 3;
 
 // the build script passes in the real version when it renders, so leave this as a placeholder
 BUILD_SCRIPT_VERSION = "vXX";
@@ -325,6 +321,9 @@ weight_module_holder_y =
     weight_module_y
     + weight_module_wall_width * 2
     + weight_module_clearance * 2;
+
+// from the center to the middle of the label above the weight module holder, and of the version below
+base_label_center_y = weight_module_holder_y / 2 + base_label_gap_y + label_area_y / 2;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // models
@@ -617,10 +616,10 @@ module ScaleBase( top_r, label, use_cord_clips )
                 rotate([ 0, 0, side_wire_hooks_face_rim ? -90 : 90 ])
                     _CordHook();
 
-    // raised label on the floor, opposite the ESP32 holder
+    // raised label on the floor, centered above the weight module holder
     translate([
-        -label_area_x / 2 + scale_base_label_offset_x,
-        scale_r - base_label_offset_y - label_area_y + scale_base_label_offset_y,
+        -label_area_x / 2,
+        base_label_center_y - label_area_y / 2,
         base_lid_z - DIFFERENCE_CLEARANCE
         ])
         CenteredTextLabel(
@@ -633,13 +632,10 @@ module ScaleBase( top_r, label, use_cord_clips )
             color = undef
             );
 
-    // raised version on the floor, at 3 o'clock where the label is at 12, facing the same way
+    // raised version on the floor, centered below the weight module holder, facing the same way
     translate([
-        scale_r
-            - base_label_offset_y
-            - label_area_y / 2
-            + scale_base_version_label_offset_x,
-        scale_base_version_label_offset_y,
+        0,
+        -base_label_center_y,
         base_lid_z - DIFFERENCE_CLEARANCE
         ])
         _VersionLabel( label_depth + DIFFERENCE_CLEARANCE );
