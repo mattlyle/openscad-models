@@ -93,7 +93,7 @@ top_lid_z = 4;
 top_wall_z = 6;
 
 // the pads on the underside of the lid are the only part of the top that touches the load cells. each
-// is a square centered over a cell, this tall and this wide. the skirt is this much longer, so its
+// is a square centered over the dome on a cell, this tall and this wide. the skirt is this much longer, so its
 // bottom edge stays where it was and the lips still meet the ones on the base
 top_pad_z = 1;
 top_pad_xy = 12;
@@ -105,6 +105,12 @@ load_cell_wall_width = 2.0;
 load_cell_wall_z = 5.0;
 load_cell_offset_y = 5;
 load_cell_angle_list = [ 45, 135, 225, 315 ];
+
+// the dome on top of each load cell, which is its highest point and where the load goes in. it is
+// centered side to side, and its center is this far from the edge the wires come out of, which faces
+// the center of the scale
+load_cell_dome_y = 13;
+load_cell_dome_d = 5;
 load_cell_ring_z = 1.0;
 load_cell_ring_thickness = 4.0;
 load_cell_clip_xy = 2.0;
@@ -276,6 +282,9 @@ top_z = top_lid_z + top_pad_z + top_wall_z;
 
 load_cell_holder_xy = load_cell_xy + ( load_cell_wall_width + load_cell_clearance ) * 2;
 
+// from the edge of a load cell holder toward the center of the scale to the center of the cell's dome
+load_cell_dome_holder_y = load_cell_wall_width + load_cell_clearance + load_cell_dome_y;
+
 // from the middle of the cord to the post of a cord hook, which is where the hooks are placed from
 cord_hook_inner_x = load_cell_wire_hook_x / 2 + cord_clip_clearance;
 
@@ -313,6 +322,16 @@ skirt_bottom_z = top_rest_z - top_wall_z;
 // the space between the wall of the base and the skirt of the top, and how far each lip reaches
 // across it. the lips overlap by twice their length less the space
 rim_gap = top_bottom_fit_clearance + base_inset_r;
+
+// the top can slide sideways until its skirt meets the base wall, which is rim_gap. the pads have to
+// stay over the domes even then
+assert(
+    top_pad_xy / 2 >= rim_gap + load_cell_dome_d / 2,
+    str(
+        "the pads are too small to stay over the load cell domes when the top slides ", rim_gap,
+        " mm, so they have to be at least ", ( rim_gap + load_cell_dome_d / 2 ) * 2, " mm wide"
+        )
+    );
 retention_lip_length = rim_gap - retention_lip_clearance;
 top_retention_lip_length = retention_lip_length - top_retention_lip_trim;
 
@@ -697,13 +716,18 @@ module ScaleTop( scale_r, label )
     translate([ 0, 0, top_lid_z - DIFFERENCE_CLEARANCE ])
         _VersionLabel( label_depth + DIFFERENCE_CLEARANCE );
 
-    // pads on the underside, centered over each load cell, so the top rests on the cells and nowhere
-    // else. the cells are the same flipped over, so they need no mirroring
+    // pads on the underside, centered over the dome on each load cell, so the top rests on the cells
+    // and nowhere else. the cells are the same flipped over, so they need no mirroring
     for( i = load_cell_angle_list )
         rotate([ 0, 0, i ])
             translate([
                 -top_pad_xy / 2,
-                scale_r - base_inset_r - load_cell_offset_y - load_cell_holder_xy / 2 - top_pad_xy / 2,
+                scale_r
+                    - base_inset_r
+                    - load_cell_offset_y
+                    - load_cell_holder_xy
+                    + load_cell_dome_holder_y
+                    - top_pad_xy / 2,
                 top_lid_z - DIFFERENCE_CLEARANCE
                 ])
                 cube([ top_pad_xy, top_pad_xy, top_pad_z + DIFFERENCE_CLEARANCE ]);
