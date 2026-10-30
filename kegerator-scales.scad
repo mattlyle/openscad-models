@@ -89,7 +89,7 @@ rim_wall_gap_z = 1.6;
 // reads about 10,600 counts per lb, so if the counts per lb come out far below that, look here first
 min_lid_rim_gap_z = 2;
 
-top_lid_z = 3;
+top_lid_z = 4;
 top_wall_z = 6;
 
 // the pads on the underside of the lid are the only part of the top that touches the load cells. each
