@@ -140,7 +140,10 @@ weight_module_offset_z = 1.0;
 esp32_clearance = 0.2;
 esp32_wall_width = 2.0;
 esp32_wall_z = 5.0;
-esp32_offset_z = 2.0;
+
+// height of the riser pad under the board, and the depth of the wells under the solder points
+esp32_offset_z = 1.0;
+
 esp32_extra_y = 1.1;
 
 // how far the usb end of the board sticks out past the inside of the base wall, into the cutout
