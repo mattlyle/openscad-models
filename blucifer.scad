@@ -10,10 +10,6 @@ render_mode = "preview";
 // render_mode = "print-base";
 // render_mode = "print-text";
 // render_mode = "print-3mf";
-// render_mode = "preview-test";
-// render_mode = "print-test-base";
-// render_mode = "print-test-text";
-// render_mode = "print-3mf-test";
 
 // the build script passes in the real version when it renders, so leave this as a placeholder
 BUILD_SCRIPT_VERSION = "vXX";
@@ -54,16 +50,8 @@ text_margin_z = 2.5;
 // between the bottom of the top line and the top of the bottom line
 text_line_gap = 3.0;
 
-// from the inside of the wall in to the face the led strip sticks to; the leds themselves sit a
-// couple of mm closer, by the strip's thickness
-led_strip_gap = 6.0;
-
-led_backer_wall = 1.6;
-
-// the test piece is a wedge of the base holding these letters of text_bottom_line (0 is the first),
-// cut through the gaps either side of them, with the top line and an led backer behind
-test_first_letter_index = 2;
-test_last_letter_index = 5;
+// how far the letter holes reach in past the inside of the wall, so they don't end on its face
+text_cut_overrun = 3.0;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // calculations
@@ -96,23 +84,7 @@ text_bottom_baseline_z = text_margin_z
     + ( text_bottom_space_z - text_bottom_z ) / 2
     - text_bottom_size_1_metrics.position.y * text_bottom_font_size;
 
-led_backer_r = base_r - base_wall - led_strip_gap;
-
-// the text is cut from halfway across the empty gap in front of the leds, so it can't cut the
-// backer and doesn't end on any other face
-text_cut_inner_r = base_r - base_wall - led_strip_gap / 2;
-
-// _WrappedText puts the middle of the line at -y (-90 degrees) and each letter at its arc distance
-// from there, so the gaps before the first test letter and after the last one are at these angles
-text_bottom_advance_list = _TextAdvanceList( text_bottom_line, text_bottom_font_size );
-test_start_angle = -90
-    + ( SumTo( text_bottom_advance_list, test_first_letter_index )
-        - SumList( text_bottom_advance_list ) / 2 )
-    / base_r * 180 / PI;
-test_end_angle = -90
-    + ( SumTo( text_bottom_advance_list, test_last_letter_index + 1 )
-        - SumList( text_bottom_advance_list ) / 2 )
-    / base_r * 180 / PI;
+text_cut_inner_r = base_r - base_wall - text_cut_overrun;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // models
@@ -143,32 +115,6 @@ else if( render_mode == "print-3mf" )
     _FlipForPrinting()
         color( text_color )
             BaseText();
-}
-else if( render_mode == "preview-test" )
-{
-    color( base_color )
-        TestBase();
-    color( text_color )
-        TestBaseText();
-}
-else if( render_mode == "print-test-base" )
-{
-    _FlipForPrinting()
-        TestBase();
-}
-else if( render_mode == "print-test-text" )
-{
-    _FlipForPrinting()
-        TestBaseText();
-}
-else if( render_mode == "print-3mf-test" )
-{
-    _FlipForPrinting()
-        color( base_color )
-            TestBase();
-    _FlipForPrinting()
-        color( text_color )
-            TestBaseText();
 }
 else
 {
@@ -206,55 +152,6 @@ module BaseText()
                 rotate_extrude()
                     square([ base_r - text_skin, base_z + DIFFERENCE_CLEARANCE * 2 ]);
         }
-    }
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-// a wedge of the base to try led strips behind the text; end walls close the sides so the only
-// light out is through the letters, and the strip sticks to the backer at any height, wires out the
-// bottom
-module TestBase()
-{
-    difference()
-    {
-        intersection()
-        {
-            _TestSector();
-
-            union()
-            {
-                _BaseBody();
-
-                // trimmed to the outside shape, the end walls run into the bevel
-                intersection()
-                {
-                    rotate_extrude()
-                        _BaseProfile();
-
-                    union()
-                    {
-                        _TestLedBacker();
-
-                        _TestEndWalls();
-                    }
-                }
-            }
-        }
-
-        _TextCut();
-    }
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-module TestBaseText()
-{
-    intersection()
-    {
-        _TestSector();
-
-        BaseText();
     }
 }
 
@@ -299,62 +196,6 @@ module _TextCut()
         translate([ 0, 0, -DIFFERENCE_CLEARANCE ])
             cylinder( r = text_cut_inner_r, h = base_z + DIFFERENCE_CLEARANCE * 2 );
     }
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-// hangs from the top, overlapping into it by half the wall
-module _TestLedBacker()
-{
-    difference()
-    {
-        cylinder( r = led_backer_r, h = base_z - base_wall / 2 );
-
-        translate([ 0, 0, -DIFFERENCE_CLEARANCE ])
-            cylinder( r = led_backer_r - led_backer_wall, h = base_z );
-    }
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-// one at each side of the wedge, inside it, from the backer out into the side wall and up into the
-// top; each pokes DIFFERENCE_CLEARANCE out past its edge so _TestSector trims it there
-module _TestEndWalls()
-{
-    inner_r = led_backer_r - led_backer_wall;
-
-    rotate([ 0, 0, test_start_angle ])
-        translate([ inner_r, -DIFFERENCE_CLEARANCE, 0 ])
-            cube([
-                base_r - base_wall / 2 - inner_r,
-                base_wall + DIFFERENCE_CLEARANCE,
-                base_z - base_wall / 2
-                ]);
-
-    rotate([ 0, 0, test_end_angle ])
-        translate([ inner_r, -base_wall, 0 ])
-            cube([
-                base_r - base_wall / 2 - inner_r,
-                base_wall + DIFFERENCE_CLEARANCE,
-                base_z - base_wall / 2
-                ]);
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-// a pie slice from test_start_angle to test_end_angle, taller than the base
-module _TestSector()
-{
-    sector_r = base_r * 2;
-    angle_list = [ test_start_angle, ( test_start_angle + test_end_angle ) / 2, test_end_angle ];
-
-    translate([ 0, 0, -DIFFERENCE_CLEARANCE ])
-        linear_extrude( base_z + DIFFERENCE_CLEARANCE * 2 )
-            polygon([
-                [ 0, 0 ],
-                for( angle = angle_list )
-                    [ sector_r * cos( angle ), sector_r * sin( angle ) ]
-                ]);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
