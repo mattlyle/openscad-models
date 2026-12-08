@@ -3,6 +3,50 @@ include <modules/utils.scad>
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // measurements
 
+// made from assets/Blucifer.stl by scripts/prepare-blucifer-horse.py: just the horse, in mm,
+// repaired, with the hooves cut flat at the old base top; the horse_* measurements below are in its
+// coordinates
+horse_stl = "assets/Blucifer_horse_fixed.stl";
+
+// the script also grew its surface by this much at this horse_scale, to thicken the legs; re-run it
+// with --scale and --grow to change either, then update these
+horse_stl_scale = 2.85;
+horse_stl_grow = 1.0;
+
+// the horse is mirror symmetric about this
+horse_mid_x = -1.2;
+
+// the middle of the old base, and its top, where the hooves are cut flat
+horse_old_base_center_y = 0.3;
+horse_old_base_top_z = 24.9;
+
+// the wire channel runs up the middle of the left hind leg, through the body and up the neck to
+// the point between the eyes; each point is near the thickest part of the cross section there
+horse_wire_path_list = [
+    [ 1.9, 3.0, 24.9 ],
+    [ 1.65, 5.3, 30.15 ],
+    [ 2.0, 7.6, 33.0 ],
+    [ 2.15, 8.0, 36.0 ],
+    [ 3.1, 5.5, 40.0 ],
+    [ 2.7, 4.1, 43.0 ],
+    [ 0.5, 5.0, 47.0 ],
+    [ -1.2, 4.5, 53.0 ],
+    [ -1.2, -3.6, 58.0 ],
+    [ -1.2, -5.4, 63.0 ],
+    [ -1.2, -6.5, 68.0 ],
+    [ -1.2, -6.0, 73.0 ],
+    [ -1.2, -4.5, 78.0 ],
+    [ -1.2, -5.0, 82.0 ],
+    [ -1.2, -7.0, 85.0 ],
+    [ -1.2, -9.0, 88.0 ],
+    [ -1.2, -10.3, 90.5 ]
+    ];
+
+// the middle of each eye is horse_eye_offset_x either side of horse_mid_x, roughly at the surface
+horse_eye_y = -10.3;
+horse_eye_z = 90.5;
+horse_eye_offset_x = 3.4;
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // settings
 
@@ -10,6 +54,8 @@ render_mode = "preview";
 // render_mode = "print-base";
 // render_mode = "print-text";
 // render_mode = "print-3mf";
+// render_mode = "print-horse";
+// render_mode = "preview-wires";
 
 // the build script passes in the real version when it renders, so leave this as a placeholder
 BUILD_SCRIPT_VERSION = "vXX";
@@ -53,6 +99,23 @@ text_line_gap = 3.0;
 // how far the letter holes reach in past the inside of the wall, so they don't end on its face
 text_cut_overrun = 3.0;
 
+// gives a horse about 205 mm tall; it has to match horse_stl_scale
+horse_scale = 2.85;
+
+horse_color = "royalblue";
+
+// the 0402 leds come with fine enamelled leads, so this only has to pass the wires; the hind leg
+// is the tightest spot, with about 1.9 mm of wall left around it
+wire_channel_d = 1.5;
+
+
+// through the top of the base under the hind leg, wider than the channel so the two line up easily
+base_wire_hole_d = 3.0;
+
+// at each eye, a pocket for the led that lets it sit just under the surface
+eye_led_pocket_d = 2.0;
+eye_led_pocket_x = 1.5;
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // calculations
 
@@ -86,6 +149,19 @@ text_bottom_baseline_z = text_margin_z
 
 text_cut_inner_r = base_r - base_wall - text_cut_overrun;
 
+// in Horse(): the hooves are cut flat at z 0, horse_mid_x is at x 0, the old base center at y 0
+assert(
+    horse_scale == horse_stl_scale,
+    str(
+        "horse_scale is ", horse_scale, " but ", horse_stl, " was grown by ", horse_stl_grow,
+        " mm for ", horse_stl_scale
+        )
+    );
+
+horse_wire_path_scaled_list = [ for( point = horse_wire_path_list ) _HorsePoint( point ) ];
+horse_eye_scaled = _HorsePoint([ horse_mid_x, horse_eye_y, horse_eye_z ]);
+horse_eye_offset_scaled_x = horse_eye_offset_x * horse_scale;
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // models
 
@@ -95,6 +171,20 @@ if( render_mode == "preview" )
         Base();
     color( text_color )
         BaseText();
+    translate([ 0, 0, base_z ])
+        color( horse_color )
+            Horse();
+}
+else if( render_mode == "preview-wires" )
+{
+    // the horse see-through so the channel shows
+    translate([ 0, 0, base_z ])
+    {
+        color( "red" )
+            _HorseWires();
+        color( horse_color, 0.3 )
+            Horse();
+    }
 }
 else if( render_mode == "print-base" )
 {
@@ -116,6 +206,10 @@ else if( render_mode == "print-3mf" )
         color( text_color )
             BaseText();
 }
+else if( render_mode == "print-horse" )
+{
+    Horse();
+}
 else
 {
     assert( false, str( "Unknown render mode: ", render_mode ) );
@@ -130,6 +224,27 @@ module Base()
         _BaseBody();
 
         _TextCut();
+
+        // the wires come out of the bottom of the hind leg straight down into the base
+        translate([
+            horse_wire_path_scaled_list[ 0 ].x,
+            horse_wire_path_scaled_list[ 0 ].y,
+            base_z - base_wall - DIFFERENCE_CLEARANCE
+            ])
+            cylinder( d = base_wire_hole_d, h = base_wall + DIFFERENCE_CLEARANCE * 2 );
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// stands on its hooves at z 0, printed separately and glued onto the base
+module Horse()
+{
+    difference()
+    {
+        _HorseShape();
+
+        _HorseWires();
     }
 }
 
@@ -196,6 +311,52 @@ module _TextCut()
         translate([ 0, 0, -DIFFERENCE_CLEARANCE ])
             cylinder( r = text_cut_inner_r, h = base_z + DIFFERENCE_CLEARANCE * 2 );
     }
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// the stl scaled and moved into the Horse() frame
+module _HorseShape()
+{
+    scale( horse_scale )
+        translate([ -horse_mid_x, -horse_old_base_center_y, -horse_old_base_top_z ])
+            import( horse_stl );
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// spheres hulled pairwise along the path, starting below the hooves so the channel opens out the
+// bottom, then a bore across the head through both eyes with an led pocket at each end
+module _HorseWires()
+{
+    first_point = horse_wire_path_scaled_list[ 0 ];
+    point_list = concat(
+        [[ first_point.x, first_point.y, -wire_channel_d ]],
+        horse_wire_path_scaled_list
+        );
+
+    for( i = [ 0 : len( point_list ) - 2 ] )
+        hull()
+        {
+            translate( point_list[ i ] )
+                sphere( d = wire_channel_d );
+            translate( point_list[ i + 1 ] )
+                sphere( d = wire_channel_d );
+        }
+
+    translate( horse_eye_scaled )
+        rotate([ 0, 90, 0 ])
+        {
+            cylinder(
+                d = wire_channel_d,
+                h = ( horse_eye_offset_scaled_x + eye_led_pocket_x ) * 2,
+                center = true
+                );
+
+            for( side = [ -1, 1 ] )
+                translate([ 0, 0, side * horse_eye_offset_scaled_x ])
+                    cylinder( d = eye_led_pocket_d, h = eye_led_pocket_x * 2, center = true );
+        }
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -285,3 +446,10 @@ function _TextAdvanceList( text_string, font_size ) =
         ];
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// a point in the stl's coordinates moved into the Horse() frame
+function _HorsePoint( point ) = [
+    ( point.x - horse_mid_x ) * horse_scale,
+    ( point.y - horse_old_base_center_y ) * horse_scale,
+    ( point.z - horse_old_base_top_z ) * horse_scale
+    ];
