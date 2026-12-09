@@ -20,26 +20,19 @@ horse_mid_x = -1.2;
 horse_old_base_center_y = 0.3;
 horse_old_base_top_z = 24.9;
 
-// the wire channel runs up the middle of the left hind leg, through the body and up the neck to
-// the point between the eyes; each point is near the thickest part of the cross section there
+// the wire channel is a smooth curve through these points, up the middle of the left hind leg,
+// through the body and up into the neck, where the channels from the two eyes join it; they were
+// fitted to the grown horse so every bend is gentle (36 mm radius or more) with at least 1.5 mm of
+// wall left around a wire_channel_d channel, so re-check them if the scale or growth changes
 horse_wire_path_list = [
-    [ 1.9, 3.0, 24.9 ],
-    [ 1.65, 5.3, 30.15 ],
-    [ 2.0, 7.6, 33.0 ],
-    [ 2.15, 8.0, 36.0 ],
-    [ 3.1, 5.5, 40.0 ],
-    [ 2.7, 4.1, 43.0 ],
-    [ 0.5, 5.0, 47.0 ],
-    [ -1.2, 4.5, 53.0 ],
-    [ -1.2, -3.6, 58.0 ],
-    [ -1.2, -5.4, 63.0 ],
-    [ -1.2, -6.5, 68.0 ],
-    [ -1.2, -6.0, 73.0 ],
-    [ -1.2, -4.5, 78.0 ],
-    [ -1.2, -5.0, 82.0 ],
-    [ -1.2, -7.0, 85.0 ],
-    [ -1.2, -9.0, 88.0 ],
-    [ -1.2, -10.3, 90.5 ]
+    [ 1.73, 3.59, 24.9 ],
+    [ 1.59, 6.17, 29.75 ],
+    [ 1.87, 7.36, 34.69 ],
+    [ 2.14, 6.8, 40.22 ],
+    [ 2.3, 3.79, 48.14 ],
+    [ -0.51, 0.0, 58.15 ],
+    [ -1.2, -4.05, 67.92 ],
+    [ -1.2, -5.48, 79.89 ]
     ];
 
 // the middle of each eye is horse_eye_offset_x either side of horse_mid_x, roughly at the surface
@@ -108,13 +101,26 @@ horse_color = "royalblue";
 // is the tightest spot, with about 1.9 mm of wall left around it
 wire_channel_d = 1.5;
 
+// how many steps each piece of the curve between two path points is drawn with, and the facets on
+// the spheres the steps are hulled from
+wire_channel_steps = 8;
+wire_channel_fn = 16;
 
 // through the top of the base under the hind leg, wider than the channel so the two line up easily
 base_wire_hole_d = 3.0;
 
 // at each eye, a pocket for the led that lets it sit just under the surface
 eye_led_pocket_d = 2.0;
-eye_led_pocket_x = 1.5;
+eye_led_pocket_h = 1.5;
+
+// each eye's channel leaves the bottom of its pocket heading in, tilted this far down and towards
+// the tail, then curves round to join the main channel at its top, heading down it; the lengths
+// set how far the curve keeps each of those directions, so together they set how gentle it is
+// (about 24 mm radius, with the head's walls the limit)
+eye_channel_down_angle = 40;
+eye_channel_back_angle = 20;
+eye_channel_eye_length = 16;
+eye_channel_neck_length = 12;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // calculations
@@ -159,8 +165,47 @@ assert(
     );
 
 horse_wire_path_scaled_list = [ for( point = horse_wire_path_list ) _HorsePoint( point ) ];
+horse_wire_curve_list = _CatmullRom( horse_wire_path_scaled_list, wire_channel_steps );
+
+// the eye channels join where the main channel ends, carrying on in the direction it ends in
+horse_wire_end = horse_wire_path_scaled_list[ len( horse_wire_path_scaled_list ) - 1 ];
+horse_wire_end_down_vector = _Unit(
+    horse_wire_path_scaled_list[ len( horse_wire_path_scaled_list ) - 2 ] - horse_wire_end
+    );
+
 horse_eye_scaled = _HorsePoint([ horse_mid_x, horse_eye_y, horse_eye_z ]);
-horse_eye_offset_scaled_x = horse_eye_offset_x * horse_scale;
+
+// both eyes, -1 is the one on the -x side
+eye_side_list = [ -1, 1 ];
+
+// for each eye, the direction from the eye in to its channel, the bottom of its pocket, and the
+// curve from there to horse_wire_end
+eye_in_vector_list = [
+    for( side = eye_side_list )
+        [
+            -side * cos( eye_channel_down_angle ) * cos( eye_channel_back_angle ),
+            cos( eye_channel_down_angle ) * sin( eye_channel_back_angle ),
+            -sin( eye_channel_down_angle )
+            ]
+    ];
+eye_pocket_bottom_list = [
+    for( i = [ 0 : 1 ] )
+        horse_eye_scaled
+            + [ eye_side_list[ i ] * horse_eye_offset_x * horse_scale, 0, 0 ]
+            + eye_in_vector_list[ i ] * eye_led_pocket_h
+    ];
+eye_wire_curve_list = [
+    for( i = [ 0 : 1 ] )
+        _Bezier(
+            [
+                eye_pocket_bottom_list[ i ],
+                eye_pocket_bottom_list[ i ] + eye_in_vector_list[ i ] * eye_channel_eye_length,
+                horse_wire_end - horse_wire_end_down_vector * eye_channel_neck_length,
+                horse_wire_end
+                ],
+            wire_channel_steps * 2
+            )
+    ];
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // models
@@ -325,37 +370,41 @@ module _HorseShape()
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-// spheres hulled pairwise along the path, starting below the hooves so the channel opens out the
-// bottom, then a bore across the head through both eyes with an led pocket at each end
+// the main channel, opening out under the hoof, and each eye's channel with the led pocket at its
+// end
 module _HorseWires()
 {
-    first_point = horse_wire_path_scaled_list[ 0 ];
-    point_list = concat(
-        [[ first_point.x, first_point.y, -wire_channel_d ]],
-        horse_wire_path_scaled_list
-        );
+    first_point = horse_wire_curve_list[ 0 ];
 
+    _WireChannel( concat(
+        [[ first_point.x, first_point.y, -wire_channel_d ]],
+        horse_wire_curve_list
+        ) );
+
+    for( i = [ 0 : 1 ] )
+    {
+        _WireChannel( eye_wire_curve_list[ i ] );
+
+        // pointing back out of the eye, long enough to come out through the surface
+        out_vector = -eye_in_vector_list[ i ];
+        translate( eye_pocket_bottom_list[ i ] )
+            rotate([ 0, acos( out_vector.z ), atan2( out_vector.y, out_vector.x ) ])
+                cylinder( d = eye_led_pocket_d, h = eye_led_pocket_h * 2, $fn = wire_channel_fn );
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// spheres hulled pairwise along a list of points
+module _WireChannel( point_list )
+{
     for( i = [ 0 : len( point_list ) - 2 ] )
         hull()
         {
             translate( point_list[ i ] )
-                sphere( d = wire_channel_d );
+                sphere( d = wire_channel_d, $fn = wire_channel_fn );
             translate( point_list[ i + 1 ] )
-                sphere( d = wire_channel_d );
-        }
-
-    translate( horse_eye_scaled )
-        rotate([ 0, 90, 0 ])
-        {
-            cylinder(
-                d = wire_channel_d,
-                h = ( horse_eye_offset_scaled_x + eye_led_pocket_x ) * 2,
-                center = true
-                );
-
-            for( side = [ -1, 1 ] )
-                translate([ 0, 0, side * horse_eye_offset_scaled_x ])
-                    cylinder( d = eye_led_pocket_d, h = eye_led_pocket_x * 2, center = true );
+                sphere( d = wire_channel_d, $fn = wire_channel_fn );
         }
 }
 
@@ -453,3 +502,49 @@ function _HorsePoint( point ) = [
     ( point.y - horse_old_base_center_y ) * horse_scale,
     ( point.z - horse_old_base_top_z ) * horse_scale
     ];
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+function _Unit( vector ) = vector / norm( vector );
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// a smooth curve through every point in the list, steps points per piece between two of them; the
+// first and last points are repeated so the curve reaches both ends
+function _CatmullRom( point_list, steps ) =
+    let(
+        last = len( point_list ) - 1,
+        padded_list = concat( [ point_list[ 0 ] ], point_list, [ point_list[ last ] ] )
+        )
+    concat(
+        [
+            for( i = [ 1 : last ], step = [ 0 : steps - 1 ] )
+                let(
+                    t = step / steps,
+                    p0 = padded_list[ i - 1 ],
+                    p1 = padded_list[ i ],
+                    p2 = padded_list[ i + 1 ],
+                    p3 = padded_list[ i + 2 ]
+                    )
+                0.5 * (
+                    2 * p1
+                    + ( p2 - p0 ) * t
+                    + ( 2 * p0 - 5 * p1 + 4 * p2 - p3 ) * t * t
+                    + ( 3 * p1 - p0 - 3 * p2 + p3 ) * t * t * t
+                    )
+            ],
+        [ point_list[ last ] ]
+        );
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// a cubic bezier curve from the first of the four points to the last, steps + 1 points along it
+function _Bezier( control_list, steps ) =
+    [
+        for( step = [ 0 : steps ] )
+            let( t = step / steps )
+            control_list[ 0 ] * pow( 1 - t, 3 )
+                + control_list[ 1 ] * 3 * pow( 1 - t, 2 ) * t
+                + control_list[ 2 ] * 3 * ( 1 - t ) * t * t
+                + control_list[ 3 ] * pow( t, 3 )
+        ];
