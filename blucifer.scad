@@ -22,8 +22,8 @@ horse_old_base_top_z = 24.9;
 
 // the wire channel is a smooth curve through these points, up the middle of the left hind leg,
 // through the body and up into the neck, where the channels from the two eyes join it; they were
-// fitted to the grown horse so every bend is gentle (36 mm radius or more) with at least 1.5 mm of
-// wall left around a wire_channel_d channel, so re-check them if the scale or growth changes
+// fitted to the grown horse so every bend is gentle (36 mm radius or more), leaving about 1.25 mm
+// of wall around a 2 mm channel, so re-check them if the scale or growth changes
 horse_wire_path_list = [
     [ 1.73, 3.59, 24.9 ],
     [ 1.59, 6.17, 29.75 ],
@@ -35,10 +35,15 @@ horse_wire_path_list = [
     [ -1.2, -5.48, 79.89 ]
     ];
 
-// the middle of each eye is horse_eye_offset_x either side of horse_mid_x, roughly at the surface
-horse_eye_y = -10.3;
-horse_eye_z = 90.5;
-horse_eye_offset_x = 3.4;
+// the middle of each eye, horse_eye_offset_x either side of horse_mid_x on the grown surface; set
+// from photos of real horses and of the statue: seen from the front, about 30% of the way down
+// from the ears to the muzzle, on the outside edge of the face, about 7 mm back from its front
+horse_eye_y = -11.91;
+horse_eye_z = 88.79;
+horse_eye_offset_x = 2.73;
+
+// under the horse's center of mass, measured on the grown horse
+horse_balance_point = [ -1.18, -1.97, 24.9 ];
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // settings
@@ -97,9 +102,13 @@ horse_scale = 2.85;
 
 horse_color = "royalblue";
 
-// the 0402 leds come with fine enamelled leads, so this only has to pass the wires; the hind leg
-// is the tightest spot, with about 1.9 mm of wall left around it
-wire_channel_d = 1.5;
+// carries all four leds' leads, so wide enough that the second pair slides past the first
+wire_channel_d = 2.0;
+
+// each eye's channel starts out this narrow, for this far from the bottom of its pocket, so the
+// head isn't hollowed out right behind the eye; it can be opened up by hand if it's too tight
+eye_channel_d = 1.5;
+eye_channel_narrow_length = 4.0;
 
 // how many steps each piece of the curve between two path points is drawn with, and the facets on
 // the spheres the steps are hulled from
@@ -109,18 +118,26 @@ wire_channel_fn = 16;
 // through the top of the base under the hind leg, wider than the channel so the two line up easily
 base_wire_hole_d = 3.0;
 
-// at each eye, a pocket for the led that lets it sit just under the surface
-eye_led_pocket_d = 2.0;
+// at each eye, a pocket for the led that lets it sit just under the surface, wide enough for a
+// lens to fill, so the eye shows bigger than the led itself
+eye_led_pocket_d = 3.0;
 eye_led_pocket_h = 1.5;
 
-// each eye's channel leaves the bottom of its pocket heading in, tilted this far down and towards
-// the tail, then curves round to join the main channel at its top, heading down it; the lengths
-// set how far the curve keeps each of those directions, so together they set how gentle it is
-// (about 24 mm radius, with the head's walls the limit)
-eye_channel_down_angle = 40;
-eye_channel_back_angle = 20;
-eye_channel_eye_length = 16;
-eye_channel_neck_length = 12;
+// each led pocket looks out of the side of the head turned this far forward and up, so the eyes
+// show from the front as a horse's do (the surface there faces about 35 forward and 8 down); its
+// channel heads straight in from the bottom of the pocket, then curves round to join the main
+// channel at its top, heading down it; the lengths set how far the curve keeps each of those
+// directions, so together they set how gentle it is (about 13.6 mm radius, with the narrow head
+// the limit)
+eye_look_forward_angle = 45;
+eye_look_up_angle = 5;
+eye_channel_eye_length = 8;
+eye_channel_neck_length = 20;
+
+// print-horse only: a thin disc under the horse's center of mass, so the test print stands up
+// without the base; it overlaps the front of the hooves
+test_stand_d = 30.0;
+test_stand_h = 2.0;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // calculations
@@ -178,14 +195,14 @@ horse_eye_scaled = _HorsePoint([ horse_mid_x, horse_eye_y, horse_eye_z ]);
 // both eyes, -1 is the one on the -x side
 eye_side_list = [ -1, 1 ];
 
-// for each eye, the direction from the eye in to its channel, the bottom of its pocket, and the
-// curve from there to horse_wire_end
+// for each eye, the direction from the eye in to its channel, the bottom of its pocket, the curve
+// from there to horse_wire_end, and the channel's diameter at each point of the curve
 eye_in_vector_list = [
     for( side = eye_side_list )
         [
-            -side * cos( eye_channel_down_angle ) * cos( eye_channel_back_angle ),
-            cos( eye_channel_down_angle ) * sin( eye_channel_back_angle ),
-            -sin( eye_channel_down_angle )
+            -side * cos( eye_look_up_angle ) * cos( eye_look_forward_angle ),
+            cos( eye_look_up_angle ) * sin( eye_look_forward_angle ),
+            -sin( eye_look_up_angle )
             ]
     ];
 eye_pocket_bottom_list = [
@@ -205,6 +222,22 @@ eye_wire_curve_list = [
                 ],
             wire_channel_steps * 2
             )
+    ];
+eye_wire_d_list = [
+    for( i = [ 0 : 1 ] )
+        let(
+            curve = eye_wire_curve_list[ i ],
+            step_length_list = [
+                for( j = [ 1 : len( curve ) - 1 ] )
+                    norm( curve[ j ] - curve[ j - 1 ] )
+                ]
+            )
+        [
+            for( j = [ 0 : len( curve ) - 1 ] )
+                SumTo( step_length_list, j ) < eye_channel_narrow_length
+                    ? eye_channel_d
+                    : wire_channel_d
+            ]
     ];
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -253,7 +286,7 @@ else if( render_mode == "print-3mf" )
 }
 else if( render_mode == "print-horse" )
 {
-    Horse();
+    Horse( with_test_stand = true );
 }
 else
 {
@@ -283,11 +316,20 @@ module Base()
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 // stands on its hooves at z 0, printed separately and glued onto the base
-module Horse()
+module Horse( with_test_stand = false )
 {
+    balance_point = _HorsePoint( horse_balance_point );
+
     difference()
     {
-        _HorseShape();
+        union()
+        {
+            _HorseShape();
+
+            if( with_test_stand )
+                translate([ balance_point.x, balance_point.y, 0 ])
+                    cylinder( d = test_stand_d, h = test_stand_h );
+        }
 
         _HorseWires();
     }
@@ -376,14 +418,15 @@ module _HorseWires()
 {
     first_point = horse_wire_curve_list[ 0 ];
 
-    _WireChannel( concat(
+    main_point_list = concat(
         [[ first_point.x, first_point.y, -wire_channel_d ]],
         horse_wire_curve_list
-        ) );
+        );
+    _WireChannel( main_point_list, [ for( point = main_point_list ) wire_channel_d ] );
 
     for( i = [ 0 : 1 ] )
     {
-        _WireChannel( eye_wire_curve_list[ i ] );
+        _WireChannel( eye_wire_curve_list[ i ], eye_wire_d_list[ i ] );
 
         // pointing back out of the eye, long enough to come out through the surface
         out_vector = -eye_in_vector_list[ i ];
@@ -395,16 +438,16 @@ module _HorseWires()
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-// spheres hulled pairwise along a list of points
-module _WireChannel( point_list )
+// spheres hulled pairwise along a list of points, each sphere its own diameter from d_list
+module _WireChannel( point_list, d_list )
 {
     for( i = [ 0 : len( point_list ) - 2 ] )
         hull()
         {
             translate( point_list[ i ] )
-                sphere( d = wire_channel_d, $fn = wire_channel_fn );
+                sphere( d = d_list[ i ], $fn = wire_channel_fn );
             translate( point_list[ i + 1 ] )
-                sphere( d = wire_channel_d, $fn = wire_channel_fn );
+                sphere( d = d_list[ i + 1 ], $fn = wire_channel_fn );
         }
 }
 
