@@ -78,7 +78,7 @@ text_skin = 0.6;
 
 text_font = "Liberation Sans:style=Bold";
 
-text_top_line = "Cult of";
+text_top_line = "Order of";
 text_top_font_size = 6.75;
 
 // sized to fill the wall under the top line, as large as fits both of these limits
