@@ -85,8 +85,9 @@ text_top_font_size = 6.75;
 text_bottom_line = "BLUCIFER";
 text_bottom_max_angle = 150;
 
-// both lines are repeated around the base at each of these angles, 0 is the front (-y)
-text_side_angle_list = [ 0, 180 ];
+// both lines are repeated around the base at each of these angles, 0 is the front (-y), where the
+// horse faces; 90 and 270 put them on its two sides
+text_side_angle_list = [ 90, 270 ];
 
 // kept clear above the text (below the bevel) and below it (above the bottom edge)
 text_margin_z = 2.5;
