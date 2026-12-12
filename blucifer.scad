@@ -58,7 +58,9 @@ preview_spacing = 160.0;
 // the build script passes in the real version when it renders, so leave this as a placeholder
 BUILD_SCRIPT_VERSION = "vXX";
 
-base_r = 120.0 / 2;
+// wide enough for the strip ring round the battery holder to leave the strip's light room to
+// spread before it reaches the letters
+base_r = 122.0 / 2;
 base_z = 50.0;
 
 // 45 degree chamfer on the top outside edge
@@ -141,6 +143,28 @@ core_color = "orange";
 core_clearance = 0.3;
 core_floor_h = 3.0;
 
+// preview only for now: the 4xAA holder lying flat on the core's floor, with room at the back (+y)
+// end for its leads to bend up
+battery_holder_x = 64.3;
+battery_holder_y = 68.2;
+battery_holder_z = 20.0;
+battery_lead_room_y = 4.0;
+battery_color = "black";
+battery_lead_room_color = "red";
+
+// the led strip sticks round the outside of this ring, facing out through the letters; it clears
+// the holder's corners, and runs up from the floor to the top of the text
+strip_ring_wall = 1.6;
+strip_ring_clearance = 0.5;
+
+// the strip, measured; two rows of it go round the ring, one behind each line of text
+strip_w = 8.1;
+strip_t = 2.0;
+strip_color = "white";
+
+// at least this much between the face of the strip and the inside of the base's wall
+strip_light_gap_min = 5.0;
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // calculations
 
@@ -176,6 +200,31 @@ text_cut_inner_r = base_r - base_wall - text_cut_overrun;
 
 base_inner_r = base_r - base_wall;
 core_r = base_inner_r - core_clearance;
+
+// the holder's corners, its leads' room included, are the farthest out
+strip_ring_inner_r = norm([ battery_holder_x, battery_holder_y + battery_lead_room_y ]) / 2
+    + strip_ring_clearance;
+strip_ring_outer_r = strip_ring_inner_r + strip_ring_wall;
+strip_ring_top_z = text_top_top_z;
+strip_light_gap = base_inner_r - ( strip_ring_outer_r + strip_t );
+
+// the bottom row is centered on the bottom line; the top line is shorter than the strip is wide, so
+// the top row sits flush with the top of the ring rather than sticking out above it
+strip_row_bottom_z_list = [
+    text_margin_z + text_bottom_space_z / 2 - strip_w / 2,
+    strip_ring_top_z - strip_w
+    ];
+
+assert(
+    strip_row_bottom_z_list[ 1 ] >= strip_row_bottom_z_list[ 0 ] + strip_w,
+    "the two strip rows overlap"
+    );
+assert( strip_row_bottom_z_list[ 0 ] >= core_floor_h, "the bottom strip row runs into the floor" );
+
+assert(
+    strip_light_gap >= strip_light_gap_min,
+    str( "only ", strip_light_gap, " mm between the strip and the base's wall; make base_r bigger" )
+    );
 
 // in Horse(): the hooves are cut flat at z 0, horse_mid_x is at x 0, the old base center at y 0
 assert(
@@ -254,15 +303,13 @@ if( render_mode == "preview" )
     // the core alone
     _OuterPart();
     translate([ 0, 0, -core_floor_h - preview_core_drop ])
-        color( core_color )
-            Core();
+        _CoreWithParts();
 
     translate([ preview_spacing, 0, 0 ])
         _OuterPart();
 
     translate([ preview_spacing * 2, 0, 0 ])
-        color( core_color )
-            Core();
+        _CoreWithParts();
 }
 else if( render_mode == "print-horse-main" )
 {
@@ -302,6 +349,46 @@ module _OuterPart()
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+// the core with the parts that will sit on it, for the preview
+module _CoreWithParts()
+{
+    color( core_color )
+        Core();
+
+    // the holder and its leads' room together are centered on the floor
+    translate([
+        -battery_holder_x / 2,
+        -( battery_holder_y + battery_lead_room_y ) / 2,
+        core_floor_h
+        ])
+    {
+        color( battery_color )
+            cube([ battery_holder_x, battery_holder_y, battery_holder_z ]);
+
+        translate([ 0, battery_holder_y, 0 ])
+            color( battery_lead_room_color, 0.4 )
+                cube([ battery_holder_x, battery_lead_room_y, battery_holder_z ]);
+    }
+
+    // the strip's back is sunk a hair into the ring, so the two faces don't sit on top of each other
+    // and flicker in the preview
+    for( row_bottom_z = strip_row_bottom_z_list )
+        translate([ 0, 0, row_bottom_z ])
+            color( strip_color )
+                difference()
+                {
+                    cylinder( r = strip_ring_outer_r + strip_t, h = strip_w );
+
+                    translate([ 0, 0, -DIFFERENCE_CLEARANCE ])
+                        cylinder(
+                            r = strip_ring_outer_r - DIFFERENCE_CLEARANCE,
+                            h = strip_w + DIFFERENCE_CLEARANCE * 2
+                            );
+                }
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
 module Base()
 {
     difference()
@@ -325,7 +412,18 @@ module Base()
 // shown in place; it prints as it sits, floor down
 module Core()
 {
+    ring_h = strip_ring_top_z - core_floor_h + DIFFERENCE_CLEARANCE;
+
     cylinder( r = core_r, h = core_floor_h );
+
+    translate([ 0, 0, core_floor_h - DIFFERENCE_CLEARANCE ])
+        difference()
+        {
+            cylinder( r = strip_ring_outer_r, h = ring_h );
+
+            translate([ 0, 0, -DIFFERENCE_CLEARANCE ])
+                cylinder( r = strip_ring_inner_r, h = ring_h + DIFFERENCE_CLEARANCE * 2 );
+        }
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
