@@ -42,18 +42,18 @@ horse_eye_y = -11.91;
 horse_eye_z = 88.79;
 horse_eye_offset_x = 2.73;
 
-// under the horse's center of mass, measured on the grown horse
-horse_balance_point = [ -1.18, -1.97, 24.9 ];
-
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // settings
 
 render_mode = "preview";
+// render_mode = "print-horse-main";
+// render_mode = "print-horse-text";
 // render_mode = "print-base";
-// render_mode = "print-text";
-// render_mode = "print-3mf";
-// render_mode = "print-horse";
-// render_mode = "preview-wires";
+
+// preview only: the gap left between the base and the core dropped out of it, and how far apart
+// the side by side views are
+preview_core_drop = 10.0;
+preview_spacing = 160.0;
 
 // the build script passes in the real version when it renders, so leave this as a placeholder
 BUILD_SCRIPT_VERSION = "vXX";
@@ -135,10 +135,11 @@ eye_look_up_angle = 5;
 eye_channel_eye_length = 8;
 eye_channel_neck_length = 20;
 
-// print-horse only: a thin disc under the horse's center of mass, so the test print stands up
-// without the base; it overlaps the front of the hooves
-test_stand_d = 30.0;
-test_stand_h = 2.0;
+// the core is the inner part: it slides up into the open bottom of the base and becomes its bottom
+// face; the battery holder, the led strip and the wiring will go on it
+core_color = "orange";
+core_clearance = 0.3;
+core_floor_h = 3.0;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // calculations
@@ -172,6 +173,9 @@ text_bottom_baseline_z = text_margin_z
     - text_bottom_size_1_metrics.position.y * text_bottom_font_size;
 
 text_cut_inner_r = base_r - base_wall - text_cut_overrun;
+
+base_inner_r = base_r - base_wall;
+core_r = base_inner_r - core_clearance;
 
 // in Horse(): the hooves are cut flat at z 0, horse_mid_x is at x 0, the old base center at y 0
 assert(
@@ -246,6 +250,47 @@ eye_wire_d_list = [
 
 if( render_mode == "preview" )
 {
+    // left to right: everything, with the core dropped out of the bottom; the outer part alone;
+    // the core alone
+    _OuterPart();
+    translate([ 0, 0, -core_floor_h - preview_core_drop ])
+        color( core_color )
+            Core();
+
+    translate([ preview_spacing, 0, 0 ])
+        _OuterPart();
+
+    translate([ preview_spacing * 2, 0, 0 ])
+        color( core_color )
+            Core();
+}
+else if( render_mode == "print-horse-main" )
+{
+    // the outer part: the horse and the outside of the base as one piece, upright, with holes for
+    // the letters; print it together with print-horse-text, which lines up with it
+    Base();
+    translate([ 0, 0, base_z ])
+        Horse();
+}
+else if( render_mode == "print-horse-text" )
+{
+    BaseText();
+}
+else if( render_mode == "print-base" )
+{
+    // the inner part
+    Core();
+}
+else
+{
+    assert( false, str( "Unknown render mode: ", render_mode ) );
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// the horse on the base with its text, all printed separately, as they go together
+module _OuterPart()
+{
     color( base_color )
         Base();
     color( text_color )
@@ -253,45 +298,6 @@ if( render_mode == "preview" )
     translate([ 0, 0, base_z ])
         color( horse_color )
             Horse();
-}
-else if( render_mode == "preview-wires" )
-{
-    // the horse see-through so the channel shows
-    translate([ 0, 0, base_z ])
-    {
-        color( "red" )
-            _HorseWires();
-        color( horse_color, 0.3 )
-            Horse();
-    }
-}
-else if( render_mode == "print-base" )
-{
-    _FlipForPrinting()
-        Base();
-}
-else if( render_mode == "print-text" )
-{
-    _FlipForPrinting()
-        BaseText();
-}
-else if( render_mode == "print-3mf" )
-{
-    // flipped one at a time, lazy-union only keeps top level objects separate
-    _FlipForPrinting()
-        color( base_color )
-            Base();
-    _FlipForPrinting()
-        color( text_color )
-            BaseText();
-}
-else if( render_mode == "print-horse" )
-{
-    Horse( with_test_stand = true );
-}
-else
-{
-    assert( false, str( "Unknown render mode: ", render_mode ) );
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -316,21 +322,20 @@ module Base()
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-// stands on its hooves at z 0, printed separately and glued onto the base
-module Horse( with_test_stand = false )
+// shown in place; it prints as it sits, floor down
+module Core()
 {
-    balance_point = _HorsePoint( horse_balance_point );
+    cylinder( r = core_r, h = core_floor_h );
+}
 
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// stands on its hooves at z 0; printed as one piece with the outside of the base
+module Horse()
+{
     difference()
     {
-        union()
-        {
-            _HorseShape();
-
-            if( with_test_stand )
-                translate([ balance_point.x, balance_point.y, 0 ])
-                    cylinder( d = test_stand_d, h = test_stand_h );
-        }
+        _HorseShape();
 
         _HorseWires();
     }
@@ -450,16 +455,6 @@ module _WireChannel( point_list, d_list )
             translate( point_list[ i + 1 ] )
                 sphere( d = d_list[ i + 1 ], $fn = wire_channel_fn );
         }
-}
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-
-// upside down, so the top prints flat on the bed instead of bridging the whole cavity
-module _FlipForPrinting()
-{
-    translate([ 0, 0, base_z ])
-        rotate([ 180, 0, 0 ])
-            children();
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
