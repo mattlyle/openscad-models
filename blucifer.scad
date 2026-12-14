@@ -50,6 +50,7 @@ render_mode = "preview";
 // render_mode = "print-horse-text";
 // render_mode = "print-base";
 // render_mode = "print-lock-test-shell";
+// render_mode = "print-lithophane-test";
 
 // preview only: the gap left between the base and the core dropped out of it, and how far apart
 // the side by side views are
@@ -594,6 +595,12 @@ else if( render_mode == "print-base" )
 {
     // the inner part
     Core();
+}
+else if( render_mode == "print-lithophane-test" )
+{
+    // the outer part without the horse, to try the letters' glow; print it together with
+    // print-horse-text, which lines up with it
+    Base();
 }
 else if( render_mode == "print-lock-test-shell" )
 {
