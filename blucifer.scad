@@ -251,8 +251,8 @@ dimmer_guide_h = 10.0;
 
 // the guides only brace the circuit board's sides, at the front of the dimmer, so they are short
 // and start this far in front of the board's underside, toward the center
-dimmer_guide_length = 6.5;
-dimmer_guide_front_reach = 3.5;
+dimmer_guide_length = 8.0;
+dimmer_guide_front_reach = 5.0;
 
 // a thin wall across the guides' front ends, between the dimmer and the battery holder, so the parts
 // on the back of the board can't touch the holder's metal; it reaches this far above the holder
