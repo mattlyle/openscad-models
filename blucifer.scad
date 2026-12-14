@@ -247,6 +247,10 @@ parts_gap_min = 1.0;
 strip_ring_wall = 1.6;
 strip_ring_clearance = 0.5;
 
+// a half round notch down from the top of the ring, for the two strips' leads to pass inside; it
+// sits in the gap between the two runs of text, where the strips' ends are hidden
+strip_lead_notch_r = 2.0;
+
 // the strip, measured; two rows of it go round the ring, one behind each line of text
 strip_w = 8.1;
 strip_t = 2.0;
@@ -313,6 +317,8 @@ base_ceiling_z = base_z - base_wall;
 version_floor_r = ( strip_ring_outer_r + core_r ) / 2;
 version_wall_angle = ( text_side_angle_list[ 0 ] + text_side_angle_list[ 1 ] ) / 2;
 version_wall_z = ( core_floor_h + base_ceiling_z ) / 2;
+
+strip_lead_notch_angle = ( text_side_angle_list[ 0 ] + text_side_angle_list[ 1 ] ) / 2;
 
 // the rocker's stack, from the table up
 rocker_ledge_z = rocker_table_clearance + rocker_below_ledge_z;
@@ -700,6 +706,8 @@ module Core()
         translate([ 0, controls_y, 0 ])
             _DimmerCut();
 
+        _StripLeadNotch();
+
         // the version, reading from above with its top toward the center
         translate([ 0, -version_floor_r, core_floor_h - version_depth ])
             linear_extrude( version_depth + DIFFERENCE_CLEARANCE )
@@ -786,6 +794,18 @@ module _CenteredCube( size )
 {
     translate([ -size.x / 2, -size.y / 2, 0 ])
         cube( size );
+}
+
+// a round bar across the ring, centered on its top edge, so it leaves a half round notch
+module _StripLeadNotch()
+{
+    notch_start_r = strip_ring_inner_r - strip_lead_notch_r;
+    notch_end_r = strip_ring_outer_r + strip_ledge_depth + strip_lead_notch_r;
+
+    rotate([ 0, 0, strip_lead_notch_angle ])
+        translate([ 0, -notch_start_r, strip_ring_top_z ])
+            rotate([ 90, 0, 0 ])
+                cylinder( r = strip_lead_notch_r, h = notch_end_r - notch_start_r );
 }
 
 // a row's lower and upper ledges, from the bottom of the lower one; they reach a hair into the ring
