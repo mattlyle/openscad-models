@@ -840,10 +840,10 @@ module TestRing( scale_r, label )
         translate([
             0,
             -( test_ring_r - test_ring_width / 2 - test_ring_label_offset_y ),
-            -DIFFERENCE_OFFSET
+            -DIFFERENCE_CLEARANCE
             ])
             mirror([ 1, 0, 0 ])
-                _VersionLabel( label_depth + DIFFERENCE_OFFSET );
+                _VersionLabel( label_depth + DIFFERENCE_CLEARANCE );
     }
 
     // an arm out to the base wall at each alignment guide, as thick as the ring, with a tongue on the
@@ -902,8 +902,8 @@ module _TopPads( scale_r )
 // surface to fight with; the printed one sits flush in the recess
 module _ScaleTopLabel( label, is_cutout = false, font_size = label_font_size_top )
 {
-    offset_z = is_cutout ? -DIFFERENCE_OFFSET : 0;
-    depth_choice = is_cutout ? label_depth + DIFFERENCE_OFFSET : label_depth;
+    offset_z = is_cutout ? -DIFFERENCE_CLEARANCE : 0;
+    depth_choice = is_cutout ? label_depth + DIFFERENCE_CLEARANCE : label_depth;
 
     mirror([ 1, 0, 0 ])
         translate([ -label_area_x / 2, -label_area_y / 2, offset_z ])
