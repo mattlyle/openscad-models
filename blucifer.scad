@@ -269,7 +269,7 @@ strip_ring_clearance = 0.5;
 
 // a half round notch down from the top of the ring, for the two strips' leads to pass inside; it
 // sits in the gap between the two runs of text, where the strips' ends are hidden
-strip_lead_notch_r = 2.0;
+strip_lead_notch_r = 3.0;
 
 // the strip, measured; two rows of it go round the ring, one behind each line of text
 strip_w = 8.1;
