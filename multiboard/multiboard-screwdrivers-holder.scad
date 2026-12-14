@@ -8,6 +8,9 @@ include <../modules/text-label.scad>
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // measurements
 
+// the fattest screwdriver shaft that has to drop through a hexagon
+screwdriver_d = 9.8;
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // settings
 
@@ -31,7 +34,9 @@ plate_z = 3.6;
 // solid border around the hexagon holes
 plate_edge_xy = 4.0;
 
-hex_r = 4.8;
+// gap between the screwdriver and each flat side of its hexagon
+screwdriver_clearance = 0.3;
+
 hex_spacing = 1.6;
 
 arm_x = 3.0;
@@ -44,6 +49,18 @@ label_font = "DejaVu Sans:style=Bold";
 label_font_size = 21;
 label_depth = 0.4;
 
+// the version is engraved into the inside face of the right arm, its center this far in front of
+// the back and this far above the plate
+version_label_offset_y = 8;
+version_label_offset_z = 6;
+
+version_label_font = "Liberation Sans:style=Bold";
+version_label_font_size = 6;
+version_label_depth = 0.4;
+
+// THIS IS AUTO UPDATED BY THE BUILD SCRIPT - DO NOT EDIT
+BUILD_SCRIPT_VERSION = "v2";
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // calculations
 
@@ -55,9 +72,13 @@ back_z = back_cells_z * multiboard_cell_size;
 
 plate_x = back_x - arm_x * 2;
 
+// HexagonCube's r is the radius of the circle that fits inside the hexagon
+hex_r = screwdriver_d / 2 + screwdriver_clearance;
+
 echo( "back_x:", back_x );
 echo( "back_z:", back_z );
 echo( "plate_x:", plate_x );
+echo( "hex_r:", hex_r );
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // models
@@ -128,6 +149,9 @@ module MultiboardScrewdriversHolder()
 
         // remove the inset text
         MultiboardScrewdriversHolderLabel( is_cutout = true );
+
+        // remove the version
+        _MultiboardScrewdriversHolderVersionLabel();
     }
 }
 
@@ -151,6 +175,29 @@ module MultiboardScrewdriversHolderLabel( is_cutout = false )
                 font_size = label_font_size,
                 font = label_font,
                 color = is_cutout ? undef : label_color
+                );
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// the version, engraved into the inside face of the right arm; it reads from inside the holder,
+// so it runs toward the front and its extrusion comes back out of the face
+
+module _MultiboardScrewdriversHolderVersionLabel()
+{
+    translate([
+        arm_x + plate_x + version_label_depth,
+        plate_y - version_label_offset_y,
+        plate_z + version_label_offset_z
+        ])
+        rotate([ 90, 0, -90 ])
+            TextLabel(
+                BUILD_SCRIPT_VERSION,
+                depth = version_label_depth + DIFFERENCE_CLEARANCE,
+                font_size = version_label_font_size,
+                font = version_label_font,
+                halign = "center",
+                valign = "center"
                 );
 }
 
