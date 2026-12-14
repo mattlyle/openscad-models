@@ -58,6 +58,11 @@ preview_spacing = 160.0;
 // the build script passes in the real version when it renders, so leave this as a placeholder
 BUILD_SCRIPT_VERSION = "vXX";
 
+// the version is engraved inside both parts: on the inner part's floor, in the strip just outside
+// the ring at the front, and on the outer part's inside wall, halfway between the two sets of text
+version_font_size = 5.0;
+version_depth = 0.4;
+
 // wide enough for the strip ring round the battery holder to leave the strip's light room to
 // spread before it reaches the letters
 base_r = 122.0 / 2;
@@ -294,6 +299,10 @@ strip_ring_outer_r = strip_ring_inner_r + strip_ring_wall;
 strip_ring_top_z = text_top_top_z;
 
 base_ceiling_z = base_z - base_wall;
+
+version_floor_r = ( strip_ring_outer_r + core_r ) / 2;
+version_wall_angle = ( text_side_angle_list[ 0 ] + text_side_angle_list[ 1 ] ) / 2;
+version_wall_z = ( core_floor_h + base_ceiling_z ) / 2;
 
 // the rocker's stack, from the table up
 rocker_ledge_z = rocker_table_clearance + rocker_below_ledge_z;
@@ -585,7 +594,46 @@ module Base()
             base_z - base_wall - DIFFERENCE_CLEARANCE
             ])
             cylinder( d = base_wire_hole_d, h = base_wall + DIFFERENCE_CLEARANCE * 2 );
+
+        _VersionWallCut();
     }
+}
+
+// flat text pushed straight out through the wall, kept to a skin the engraving's depth into the
+// wall's inside, so it follows the curve; mirrored to read from inside
+module _VersionWallCut()
+{
+    rotate([ 0, 0, version_wall_angle ])
+        intersection()
+        {
+            translate([ 0, 0, version_wall_z ])
+                rotate([ 90, 0, 0 ])
+                    mirror([ 1, 0, 0 ])
+                        linear_extrude( base_r )
+                            _VersionText();
+
+            difference()
+            {
+                cylinder( r = base_inner_r + version_depth, h = base_z );
+
+                translate([ 0, 0, -DIFFERENCE_CLEARANCE ])
+                    cylinder(
+                        r = base_inner_r - DIFFERENCE_CLEARANCE,
+                        h = base_z + DIFFERENCE_CLEARANCE * 2
+                        );
+            }
+        }
+}
+
+module _VersionText()
+{
+    text(
+        BUILD_SCRIPT_VERSION,
+        size = version_font_size,
+        font = text_font,
+        halign = "center",
+        valign = "center"
+        );
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -630,6 +678,11 @@ module Core()
 
         translate([ 0, controls_y, 0 ])
             _DimmerCut();
+
+        // the version, reading from above with its top toward the center
+        translate([ 0, -version_floor_r, core_floor_h - version_depth ])
+            linear_extrude( version_depth + DIFFERENCE_CLEARANCE )
+                _VersionText();
     }
 }
 
