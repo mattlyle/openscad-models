@@ -61,7 +61,9 @@ BUILD_SCRIPT_VERSION = "vXX";
 // wide enough for the strip ring round the battery holder to leave the strip's light room to
 // spread before it reaches the letters
 base_r = 122.0 / 2;
-base_z = 50.0;
+
+// tall enough inside for the battery holder to sit up on pegs above the rocker switch
+base_z = 52.0;
 
 // 45 degree chamfer on the top outside edge
 base_top_bevel = 5.0;
@@ -143,14 +145,87 @@ core_color = "orange";
 core_clearance = 0.3;
 core_floor_h = 3.0;
 
-// preview only for now: the 4xAA holder lying flat on the core's floor, with room at the back (+y)
-// end for its leads to bend up
-battery_holder_x = 64.3;
-battery_holder_y = 68.2;
-battery_holder_z = 20.0;
+// the 4xAA holder, with room at the back (+y) end for its leads to bend; it is not printed, it sits
+// up on pegs above the rocker switch and the protoboard
+battery_holder_x = 61.5;
+battery_holder_y = 59.0;
+battery_holder_z = 17.0;
 battery_lead_room_y = 4.0;
+
+// the holder sits this far toward the front (-y) of center, to leave a wide gap at the back for
+// the dimmer and the switch; the ring grows to clear its corners
+battery_holder_front_shift = 6.0;
 battery_color = "black";
 battery_lead_room_color = "red";
+
+// a peg under each corner of the holder, and a guide along each long side to stop it turning or
+// sliding sideways; the guides reach this far up the holder's sides
+battery_peg_d = 6.0;
+battery_peg_inset = 4.0;
+battery_guide_t = 2.5;
+battery_guide_length = 20.0;
+battery_guide_clearance = 0.4;
+battery_guide_rise = 8.0;
+
+// above the rocker's prongs, for the wires soldered on and bent over
+battery_wire_room_z = 3.0;
+
+// the rocker (at the front) and the dimmer's shaft (at the back) sit this far either side of the
+// center, on the front-to-back center line, so they match from underneath
+controls_y = 34.0;
+
+// the KCD1 rocker switch, pushed up from below until its bezel stops against a ledge, with a sleeve
+// above that hugs its body; its long side runs side to side, and only its ends have teeth, which
+// snap into grooves in the sleeve's end walls; rocker_body_x is the listing's 19 mm hole, a guess
+// until measured, and so is the teeth's depth
+rocker_bezel_x = 21.45;
+rocker_bezel_y = 14.8;
+rocker_below_ledge_z = 6.0;
+rocker_body_x = 19.0;
+rocker_body_y = 12.1;
+rocker_body_z = 10.8;
+rocker_prong_z = 7.6;
+rocker_tooth_z = 3.44;
+rocker_tooth_depth = 1.0;
+rocker_color = "teal";
+
+// the rocker sits this far up off the table, so it can't be pressed by it
+rocker_table_clearance = 0.5;
+rocker_recess_clearance = 0.5;
+rocker_sleeve_clearance = 0.2;
+rocker_sleeve_h = 6.0;
+rocker_sleeve_wall = 2.0;
+rocker_groove_h = 2.0;
+
+// the pwm dimmer board stands on end at the back, its knob's bare shaft pointing straight down
+// through a plate and held there by the pot's nut, with a pocket underneath to get fingers round
+// the shaft; sizes are measured with the board lying flat, parts up, shaft pointing along x:
+// the board with its overhanging parts, how far the shaft and threads reach past the board's end,
+// and the shaft's center from the board's long edge; the shaft's height above the board's
+// underside and the threads' diameter are guesses until measured
+dimmer_board_x = 32.3;
+dimmer_board_y = 24.3;
+dimmer_board_z = 16.6;
+dimmer_shaft_length = 14.8;
+dimmer_shaft_offset_y = 7.0;
+dimmer_shaft_z = 6.5;
+dimmer_shaft_d = 6.0;
+dimmer_bushing_d = 7.0;
+dimmer_color = "purple";
+
+dimmer_plate_h = 2.0;
+dimmer_bushing_clearance = 0.4;
+dimmer_shaft_table_clearance = 0.5;
+dimmer_pocket_d = 28.0;
+dimmer_pocket_wall = 2.0;
+
+// a guide up each side of the board, hugging its widest parts, so it can't spin on the nut
+dimmer_guide_t = 2.0;
+dimmer_guide_clearance = 0.3;
+dimmer_guide_h = 10.0;
+
+// at least this much between the dimmer and the holder, and between the parts and the ceiling
+parts_gap_min = 1.0;
 
 // the led strip sticks round the outside of this ring, facing out through the letters; it clears
 // the holder's corners, and runs up from the floor to the top of the text
@@ -161,6 +236,13 @@ strip_ring_clearance = 0.5;
 strip_w = 8.1;
 strip_t = 2.0;
 strip_color = "white";
+
+// small ledges on the ring just above and below each row, to line the strip up against; the gap
+// between a row's two ledges is the strip's width plus a little play; the 1 mm overhang under the
+// upper ledges prints fine without support
+strip_ledge_depth = 1.0;
+strip_ledge_h = 0.8;
+strip_ledge_play = 0.4;
 
 // at least this much between the face of the strip and the inside of the base's wall
 strip_light_gap_min = 5.0;
@@ -201,25 +283,107 @@ text_cut_inner_r = base_r - base_wall - text_cut_overrun;
 base_inner_r = base_r - base_wall;
 core_r = base_inner_r - core_clearance;
 
-// the holder's corners, its leads' room included, are the farthest out
-strip_ring_inner_r = norm([ battery_holder_x, battery_holder_y + battery_lead_room_y ]) / 2
+// the holder's front corners, shifted forward, are the farthest out
+battery_holder_long_y = battery_holder_y + battery_lead_room_y;
+strip_ring_inner_r = norm([
+    battery_holder_x / 2,
+    battery_holder_long_y / 2 + battery_holder_front_shift
+    ])
     + strip_ring_clearance;
 strip_ring_outer_r = strip_ring_inner_r + strip_ring_wall;
 strip_ring_top_z = text_top_top_z;
-strip_light_gap = base_inner_r - ( strip_ring_outer_r + strip_t );
 
-// the bottom row is centered on the bottom line; the top line is shorter than the strip is wide, so
-// the top row sits flush with the top of the ring rather than sticking out above it
-strip_row_bottom_z_list = [
-    text_margin_z + text_bottom_space_z / 2 - strip_w / 2,
-    strip_ring_top_z - strip_w
+base_ceiling_z = base_z - base_wall;
+
+// the rocker's stack, from the table up
+rocker_ledge_z = rocker_table_clearance + rocker_below_ledge_z;
+rocker_sleeve_top_z = rocker_ledge_z + rocker_sleeve_h;
+rocker_recess_x = rocker_bezel_x + rocker_recess_clearance * 2;
+rocker_recess_y = rocker_bezel_y + rocker_recess_clearance * 2;
+rocker_sleeve_x = rocker_body_x + rocker_sleeve_clearance * 2;
+rocker_sleeve_y = rocker_body_y + rocker_sleeve_clearance * 2;
+rocker_boss_x = rocker_recess_x + rocker_sleeve_wall * 2;
+rocker_boss_y = rocker_recess_y + rocker_sleeve_wall * 2;
+rocker_prongs_top_z = rocker_ledge_z + rocker_body_z + rocker_prong_z;
+
+// the holder sits just above the rocker's prongs and their wires
+battery_holder_bottom_z = rocker_prongs_top_z + battery_wire_room_z;
+battery_holder_top_z = battery_holder_bottom_z + battery_holder_z;
+battery_holder_front_y = -battery_holder_long_y / 2 - battery_holder_front_shift;
+battery_holder_back_y = battery_holder_front_y + battery_holder_long_y;
+battery_peg_x = battery_holder_x / 2 - battery_peg_inset;
+battery_peg_y_list = [
+    battery_holder_front_y + battery_peg_inset,
+    battery_holder_front_y + battery_holder_y - battery_peg_inset
+    ];
+battery_guide_x = battery_holder_x / 2 + battery_guide_clearance + battery_guide_t / 2;
+battery_holder_mid_y = battery_holder_front_y + battery_holder_long_y / 2;
+
+// the dimmer stands with its shaft's tip just off the table, the pot's face on the plate, and its
+// board's underside toward the front
+dimmer_plate_top_z = dimmer_shaft_table_clearance + dimmer_shaft_length;
+dimmer_plate_bottom_z = dimmer_plate_top_z - dimmer_plate_h;
+dimmer_top_z = dimmer_plate_top_z + dimmer_board_x;
+dimmer_front_y = controls_y - dimmer_shaft_z;
+dimmer_back_y = dimmer_front_y + dimmer_board_z;
+dimmer_side_x_list = [ -dimmer_shaft_offset_y, dimmer_board_y - dimmer_shaft_offset_y ];
+dimmer_boss_r = dimmer_pocket_d / 2 + dimmer_pocket_wall;
+dimmer_guide_x_list = [
+    dimmer_side_x_list[ 0 ] - dimmer_guide_clearance - dimmer_guide_t / 2,
+    dimmer_side_x_list[ 1 ] + dimmer_guide_clearance + dimmer_guide_t / 2
     ];
 
 assert(
-    strip_row_bottom_z_list[ 1 ] >= strip_row_bottom_z_list[ 0 ] + strip_w,
-    "the two strip rows overlap"
+    battery_holder_top_z + parts_gap_min <= base_ceiling_z,
+    str( "the battery holder's top, at ", battery_holder_top_z, ", is too close to the ceiling" )
     );
-assert( strip_row_bottom_z_list[ 0 ] >= core_floor_h, "the bottom strip row runs into the floor" );
+assert(
+    dimmer_top_z + parts_gap_min <= base_ceiling_z,
+    str( "the dimmer's top, at ", dimmer_top_z, ", is too close to the ceiling" )
+    );
+assert(
+    dimmer_front_y - battery_holder_back_y >= parts_gap_min,
+    "the dimmer runs into the back of the battery holder"
+    );
+assert(
+    max([ for( x = dimmer_side_x_list ) norm([ x, dimmer_back_y ]) ]) + parts_gap_min
+        <= strip_ring_inner_r,
+    "the dimmer runs into the strip ring"
+    );
+assert(
+    norm([ rocker_boss_x / 2, -controls_y - rocker_boss_y / 2 ]) <= strip_ring_inner_r,
+    "the rocker's sleeve runs into the strip ring"
+    );
+assert(
+    max([ for( x = dimmer_guide_x_list ) norm([ abs( x ) + dimmer_guide_t / 2, dimmer_back_y ]) ])
+        <= strip_ring_inner_r,
+    "the dimmer's guides run into the strip ring"
+    );
+assert(
+    controls_y + dimmer_boss_r <= strip_ring_outer_r,
+    "the dimmer's pocket pokes out past the strip ring"
+    );
+strip_light_gap = base_inner_r - ( strip_ring_outer_r + strip_t );
+
+// each row's slot between its ledges, ledges included
+strip_row_slot_h = strip_w + strip_ledge_play;
+strip_row_ledged_h = strip_row_slot_h + strip_ledge_h * 2;
+
+// the bottom row is centered on the bottom line; the top line is shorter than the strip is wide, so
+// the top row's upper ledge sits flush with the top of the ring rather than sticking out above it
+strip_row_bottom_z_list = [
+    text_margin_z + text_bottom_space_z / 2 - strip_w / 2,
+    strip_ring_top_z - strip_ledge_h - strip_ledge_play / 2 - strip_w
+    ];
+
+assert(
+    strip_row_bottom_z_list[ 1 ] - strip_row_bottom_z_list[ 0 ] >= strip_row_ledged_h,
+    "the two strip rows' ledges overlap"
+    );
+assert(
+    strip_row_bottom_z_list[ 0 ] - strip_ledge_play / 2 - strip_ledge_h >= core_floor_h,
+    "the bottom strip row's lower ledge runs into the floor"
+    );
 
 assert(
     strip_light_gap >= strip_light_gap_min,
@@ -355,12 +519,8 @@ module _CoreWithParts()
     color( core_color )
         Core();
 
-    // the holder and its leads' room together are centered on the floor
-    translate([
-        -battery_holder_x / 2,
-        -( battery_holder_y + battery_lead_room_y ) / 2,
-        core_floor_h
-        ])
+    // the holder and its leads' room together are centered across, shifted forward, up on the pegs
+    translate([ -battery_holder_x / 2, battery_holder_front_y, battery_holder_bottom_z ])
     {
         color( battery_color )
             cube([ battery_holder_x, battery_holder_y, battery_holder_z ]);
@@ -368,6 +528,27 @@ module _CoreWithParts()
         translate([ 0, battery_holder_y, 0 ])
             color( battery_lead_room_color, 0.4 )
                 cube([ battery_holder_x, battery_lead_room_y, battery_holder_z ]);
+    }
+
+    // the rocker: bezel and rocker below the ledge, body and prongs above
+    color( rocker_color )
+        translate([ 0, -controls_y, 0 ])
+        {
+            translate([ 0, 0, rocker_table_clearance ])
+                _CenteredCube([ rocker_bezel_x, rocker_bezel_y, rocker_below_ledge_z ]);
+
+            translate([ 0, 0, rocker_ledge_z ])
+                _CenteredCube([ rocker_body_x, rocker_body_y, rocker_body_z + rocker_prong_z ]);
+        }
+
+    // the dimmer standing on end, with its shaft down into the pocket
+    color( dimmer_color )
+    {
+        translate([ dimmer_side_x_list[ 0 ], dimmer_front_y, dimmer_plate_top_z ])
+            cube([ dimmer_board_y, dimmer_board_z, dimmer_board_x ]);
+
+        translate([ 0, controls_y, dimmer_shaft_table_clearance ])
+            cylinder( d = dimmer_shaft_d, h = dimmer_shaft_length );
     }
 
     // the strip's back is sunk a hair into the ring, so the two faces don't sit on top of each other
@@ -414,16 +595,124 @@ module Core()
 {
     ring_h = strip_ring_top_z - core_floor_h + DIFFERENCE_CLEARANCE;
 
-    cylinder( r = core_r, h = core_floor_h );
-
-    translate([ 0, 0, core_floor_h - DIFFERENCE_CLEARANCE ])
-        difference()
+    difference()
+    {
+        union()
         {
-            cylinder( r = strip_ring_outer_r, h = ring_h );
+            cylinder( r = core_r, h = core_floor_h );
 
-            translate([ 0, 0, -DIFFERENCE_CLEARANCE ])
-                cylinder( r = strip_ring_inner_r, h = ring_h + DIFFERENCE_CLEARANCE * 2 );
+            translate([ 0, 0, core_floor_h - DIFFERENCE_CLEARANCE ])
+                difference()
+                {
+                    cylinder( r = strip_ring_outer_r, h = ring_h );
+
+                    translate([ 0, 0, -DIFFERENCE_CLEARANCE ])
+                        cylinder( r = strip_ring_inner_r, h = ring_h + DIFFERENCE_CLEARANCE * 2 );
+                }
+
+            for( row_bottom_z = strip_row_bottom_z_list )
+                translate([ 0, 0, row_bottom_z - strip_ledge_play / 2 - strip_ledge_h ])
+                    _StripLedges();
+
+            _BatteryPegsAndGuides();
+
+            translate([ 0, -controls_y, 0 ])
+                _CenteredCube([ rocker_boss_x, rocker_boss_y, rocker_sleeve_top_z ]);
+
+            translate([ 0, controls_y, 0 ])
+                cylinder( r = dimmer_boss_r, h = dimmer_plate_top_z );
+
+            _DimmerGuides();
         }
+
+        translate([ 0, -controls_y, 0 ])
+            _RockerCut();
+
+        translate([ 0, controls_y, 0 ])
+            _DimmerCut();
+    }
+}
+
+// a peg under each corner of the holder, and a guide along each long side, up from the floor
+module _BatteryPegsAndGuides()
+{
+    peg_h = battery_holder_bottom_z - core_floor_h + DIFFERENCE_CLEARANCE;
+    guide_h = peg_h + battery_guide_rise;
+
+    for( x = [ -battery_peg_x, battery_peg_x ], y = battery_peg_y_list )
+        translate([ x, y, core_floor_h - DIFFERENCE_CLEARANCE ])
+            cylinder( d = battery_peg_d, h = peg_h );
+
+    for( x = [ -battery_guide_x, battery_guide_x ] )
+        translate([ x, battery_holder_mid_y, core_floor_h - DIFFERENCE_CLEARANCE ])
+            _CenteredCube([ battery_guide_t, battery_guide_length, guide_h ]);
+}
+
+// the rocker's recess, the sleeve above it, and the grooves for its teeth in the sleeve's end walls
+module _RockerCut()
+{
+    groove_x = rocker_sleeve_x + rocker_tooth_depth * 2;
+
+    translate([ 0, 0, -DIFFERENCE_CLEARANCE ])
+        _CenteredCube([ rocker_recess_x, rocker_recess_y, rocker_ledge_z + DIFFERENCE_CLEARANCE ]);
+
+    translate([ 0, 0, rocker_ledge_z - DIFFERENCE_CLEARANCE ])
+        _CenteredCube([
+            rocker_sleeve_x,
+            rocker_sleeve_y,
+            rocker_sleeve_h + DIFFERENCE_CLEARANCE * 2
+            ]);
+
+    translate([ 0, 0, rocker_ledge_z + rocker_tooth_z ])
+        _CenteredCube([ groove_x, rocker_sleeve_y, rocker_groove_h ]);
+}
+
+// up from the floor beside the board; the finger pocket is cut out from under them afterwards, so
+// over the pocket they hang from the plate
+module _DimmerGuides()
+{
+    guide_h = dimmer_plate_top_z + dimmer_guide_h - core_floor_h + DIFFERENCE_CLEARANCE;
+
+    for( x = dimmer_guide_x_list )
+        translate([ x, ( dimmer_front_y + dimmer_back_y ) / 2, core_floor_h - DIFFERENCE_CLEARANCE ])
+            _CenteredCube([ dimmer_guide_t, dimmer_board_z, guide_h ]);
+}
+
+// the finger pocket under the plate, and the hole through the plate for the pot's threads
+module _DimmerCut()
+{
+    translate([ 0, 0, -DIFFERENCE_CLEARANCE ])
+        cylinder( d = dimmer_pocket_d, h = dimmer_plate_bottom_z + DIFFERENCE_CLEARANCE );
+
+    translate([ 0, 0, dimmer_plate_bottom_z - DIFFERENCE_CLEARANCE ])
+        cylinder(
+            d = dimmer_bushing_d + dimmer_bushing_clearance,
+            h = dimmer_plate_h + DIFFERENCE_CLEARANCE * 2
+            );
+}
+
+// a cube centered in x and y, standing on z 0
+module _CenteredCube( size )
+{
+    translate([ -size.x / 2, -size.y / 2, 0 ])
+        cube( size );
+}
+
+// a row's lower and upper ledges, from the bottom of the lower one; they reach a hair into the ring
+module _StripLedges()
+{
+    for( ledge_z = [ 0, strip_ledge_h + strip_row_slot_h ] )
+        translate([ 0, 0, ledge_z ])
+            difference()
+            {
+                cylinder( r = strip_ring_outer_r + strip_ledge_depth, h = strip_ledge_h );
+
+                translate([ 0, 0, -DIFFERENCE_CLEARANCE ])
+                    cylinder(
+                        r = strip_ring_outer_r - DIFFERENCE_CLEARANCE,
+                        h = strip_ledge_h + DIFFERENCE_CLEARANCE * 2
+                        );
+            }
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
