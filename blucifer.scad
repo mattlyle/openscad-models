@@ -234,6 +234,11 @@ dimmer_guide_h = 10.0;
 dimmer_guide_length = 5.0;
 dimmer_guide_front_reach = 2.0;
 
+// a thin wall across the guides' front ends, between the dimmer and the battery holder, so the parts
+// on the back of the board can't touch the holder's metal; it reaches this far above the holder
+dimmer_wall_t = 1.5;
+dimmer_wall_above_holder = 1.0;
+
 // at least this much between the dimmer and the holder, and between the parts and the ceiling
 parts_gap_min = 1.0;
 
@@ -344,6 +349,7 @@ dimmer_side_x_list = [ -dimmer_shaft_offset_y, dimmer_board_y - dimmer_shaft_off
 dimmer_boss_r = dimmer_pocket_d / 2 + dimmer_pocket_wall;
 dimmer_guide_front_y = dimmer_front_y - dimmer_guide_front_reach;
 dimmer_guide_back_y = dimmer_guide_front_y + dimmer_guide_length;
+dimmer_wall_top_z = battery_holder_top_z + dimmer_wall_above_holder;
 dimmer_guide_x_list = [
     dimmer_side_x_list[ 0 ] - dimmer_guide_clearance - dimmer_guide_t / 2,
     dimmer_side_x_list[ 1 ] + dimmer_guide_clearance + dimmer_guide_t / 2
@@ -356,6 +362,14 @@ assert(
 assert(
     dimmer_top_z + parts_gap_min <= base_ceiling_z,
     str( "the dimmer's top, at ", dimmer_top_z, ", is too close to the ceiling" )
+    );
+assert(
+    dimmer_wall_top_z + parts_gap_min <= base_ceiling_z,
+    "the wall between the dimmer and the holder is too close to the ceiling"
+    );
+assert(
+    dimmer_guide_front_y >= battery_holder_back_y,
+    "the wall between the dimmer and the holder runs into the holder"
     );
 assert(
     dimmer_front_y - battery_holder_back_y >= parts_gap_min,
@@ -727,8 +741,8 @@ module _RockerCut()
         _CenteredCube([ groove_x, rocker_sleeve_y, rocker_groove_h ]);
 }
 
-// up from the floor beside the board; the finger pocket is cut out from under them afterwards, so
-// over the pocket they hang from the plate
+// the guides up from the floor beside the board, and the wall across their front ends; the finger
+// pocket is cut out from under them afterwards, so over the pocket they hang from the plate
 module _DimmerGuides()
 {
     guide_h = dimmer_plate_top_z + dimmer_guide_h - core_floor_h + DIFFERENCE_CLEARANCE;
@@ -740,6 +754,18 @@ module _DimmerGuides()
             core_floor_h - DIFFERENCE_CLEARANCE
             ])
             _CenteredCube([ dimmer_guide_t, dimmer_guide_length, guide_h ]);
+
+    // the wall runs from the outside of one guide to the outside of the other
+    translate([
+        dimmer_guide_x_list[ 0 ] - dimmer_guide_t / 2,
+        dimmer_guide_front_y,
+        core_floor_h - DIFFERENCE_CLEARANCE
+        ])
+        cube([
+            dimmer_guide_x_list[ 1 ] - dimmer_guide_x_list[ 0 ] + dimmer_guide_t,
+            dimmer_wall_t,
+            dimmer_wall_top_z - core_floor_h + DIFFERENCE_CLEARANCE
+            ]);
 }
 
 // the finger pocket under the plate, and the hole through the plate for the pot's threads
