@@ -49,6 +49,7 @@ render_mode = "preview";
 // render_mode = "print-horse-main";
 // render_mode = "print-horse-text";
 // render_mode = "print-base";
+// render_mode = "print-lock-test-shell";
 
 // preview only: the gap left between the base and the core dropped out of it, and how far apart
 // the side by side views are
@@ -149,6 +150,31 @@ eye_channel_neck_length = 20;
 core_color = "orange";
 core_clearance = 0.3;
 core_floor_h = 3.0;
+
+// the spin lock that holds the core in: a tooth sticks out from a post on the core's rim in each
+// gap between the two runs of text; it slides up a slot in the base's inside wall, then the core
+// turns this far (counterclockwise from above, clockwise looking at the bottom) to carry the tooth
+// along a groove, over a bump that clicks it into place
+lock_travel_angle = 10.0;
+lock_tooth_w = 6.0;
+lock_tooth_h = 3.0;
+lock_tooth_bottom_z = 4.0;
+lock_post_t = 1.6;
+
+// how deep the slot and groove go into the wall, and the play around the tooth in them, out, up
+// and down; and along the wall, each side of the tooth in the slot
+lock_groove_depth = 1.5;
+lock_clearance = 0.3;
+lock_slot_clearance = 0.4;
+
+// the bump stands out from the back of the groove this far, more than the tooth's play, so the
+// post has to bend in to get the tooth past it; the tooth stops this far past it when locked
+lock_detent_d = 2.0;
+lock_detent_depth = 0.4;
+lock_detent_gap = 0.3;
+
+// the test piece: just the bottom of the base, this tall, to try the lock with the real core
+lock_test_h = 12.0;
 
 // the 4xAA holder, with room at the back (+y) end for its leads to bend; it is not printed, it sits
 // up on pegs above the rocker switch and the protoboard
@@ -317,6 +343,57 @@ base_ceiling_z = base_z - base_wall;
 version_floor_r = ( strip_ring_outer_r + core_r ) / 2;
 version_wall_angle = ( text_side_angle_list[ 0 ] + text_side_angle_list[ 1 ] ) / 2;
 version_wall_z = ( core_floor_h + base_ceiling_z ) / 2;
+
+// along the inside of the wall, mm to degrees
+lock_mm_to_angle = 180 / ( PI * base_inner_r );
+
+lock_tooth_angle = lock_tooth_w * lock_mm_to_angle;
+lock_slot_angle = ( lock_tooth_w + lock_slot_clearance * 2 ) * lock_mm_to_angle;
+lock_groove_angle = lock_slot_angle + lock_travel_angle;
+
+lock_groove_outer_r = base_inner_r + lock_groove_depth;
+lock_tooth_outer_r = lock_groove_outer_r - lock_clearance;
+lock_tooth_top_z = lock_tooth_bottom_z + lock_tooth_h;
+lock_groove_bottom_z = lock_tooth_bottom_z - lock_clearance;
+lock_groove_top_z = lock_tooth_top_z + lock_clearance;
+
+// each lock's groove is centered in a gap between the runs of text; the slot is at the start of
+// the groove, and the tooth ends up the travel along from it, with the bump just behind it
+lock_angle_list = [
+    for( i = [ 0 : len( text_side_angle_list ) - 1 ] )
+        let( next_i = ( i + 1 ) % len( text_side_angle_list ) )
+            (
+                text_side_angle_list[ i ]
+                + text_side_angle_list[ next_i ]
+                + ( next_i == 0 ? 360 : 0 )
+            ) / 2
+    ];
+lock_slot_offset_angle = ( lock_slot_angle - lock_groove_angle ) / 2;
+lock_tooth_offset_angle = lock_slot_offset_angle + lock_travel_angle;
+lock_detent_offset_angle = lock_tooth_offset_angle
+    - ( lock_tooth_w / 2 + lock_detent_gap + lock_detent_d / 2 ) * lock_mm_to_angle;
+
+assert(
+    lock_tooth_w + lock_slot_clearance + lock_detent_gap + lock_detent_d
+        <= lock_travel_angle / lock_mm_to_angle,
+    "the lock's travel is too short to carry the tooth out of its slot and over the bump"
+    );
+assert(
+    lock_detent_depth > lock_clearance,
+    "the lock's bump doesn't stand out past the tooth's play, so it won't click"
+    );
+assert(
+    lock_groove_angle <= 360 / len( text_side_angle_list ) - text_bottom_max_angle,
+    "the lock's groove runs into the text"
+    );
+assert(
+    lock_groove_bottom_z > 0 && lock_tooth_bottom_z >= core_floor_h,
+    "the lock's tooth has to sit above the core's floor, with wall left under its groove"
+    );
+assert(
+    core_r - lock_post_t >= strip_ring_outer_r + strip_t,
+    "the lock's post runs into the strip"
+    );
 
 strip_lead_notch_angle = ( text_side_angle_list[ 0 ] + text_side_angle_list[ 1 ] ) / 2;
 
@@ -500,7 +577,7 @@ eye_wire_d_list = [
 if( render_mode == "preview" )
 {
     // left to right: everything, with the core dropped out of the bottom; the outer part alone;
-    // the core alone
+    // the core alone; the spin lock's test piece
     _OuterPart();
     translate([ 0, 0, -core_floor_h - preview_core_drop ])
         _CoreWithParts();
@@ -510,6 +587,10 @@ if( render_mode == "preview" )
 
     translate([ preview_spacing * 2, 0, 0 ])
         _CoreWithParts();
+
+    translate([ preview_spacing * 3, 0, 0 ])
+        color( base_color )
+            LockTestShell();
 }
 else if( render_mode == "print-horse-main" )
 {
@@ -527,6 +608,11 @@ else if( render_mode == "print-base" )
 {
     // the inner part
     Core();
+}
+else if( render_mode == "print-lock-test-shell" )
+{
+    // the spin lock's test piece: the bottom of the outer part, to try with the real core
+    LockTestShell();
 }
 else
 {
@@ -623,7 +709,71 @@ module Base()
             cylinder( d = base_wire_hole_d, h = base_wall + DIFFERENCE_CLEARANCE * 2 );
 
         _VersionWallCut();
+
+        _LockCuts();
     }
+}
+
+// just the bottom of the base's wall, with the locks' slots and grooves
+module LockTestShell()
+{
+    intersection()
+    {
+        difference()
+        {
+            _BaseBody();
+
+            _LockCuts();
+        }
+
+        cylinder( r = base_r + DIFFERENCE_CLEARANCE, h = lock_test_h );
+    }
+}
+
+// each lock's slot up from the bottom, and its groove along the wall, less the bump
+module _LockCuts()
+{
+    for( lock_angle = lock_angle_list )
+        difference()
+        {
+            union()
+            {
+                _LockArc( lock_angle + lock_slot_offset_angle, lock_slot_angle )
+                    translate([ base_inner_r - DIFFERENCE_CLEARANCE, -DIFFERENCE_CLEARANCE ])
+                        square([
+                            lock_groove_depth + DIFFERENCE_CLEARANCE,
+                            lock_groove_top_z + DIFFERENCE_CLEARANCE
+                            ]);
+
+                _LockArc( lock_angle, lock_groove_angle )
+                    translate([ base_inner_r - DIFFERENCE_CLEARANCE, lock_groove_bottom_z ])
+                        square([
+                            lock_groove_depth + DIFFERENCE_CLEARANCE,
+                            lock_groove_top_z - lock_groove_bottom_z
+                            ]);
+            }
+
+            rotate([ 0, 0, lock_angle + lock_detent_offset_angle ])
+                translate([
+                    0,
+                    -( lock_groove_outer_r + lock_detent_d / 2 - lock_detent_depth ),
+                    lock_groove_bottom_z - DIFFERENCE_CLEARANCE
+                    ])
+                    cylinder(
+                        d = lock_detent_d,
+                        h = lock_groove_top_z - lock_groove_bottom_z + DIFFERENCE_CLEARANCE * 2,
+                        $fn = 32
+                        );
+        }
+}
+
+// the given profile (x is the radius) swept round the given angle, centered on center_angle,
+// where 0 is the front (-y) like the text's angles
+module _LockArc( center_angle, angle )
+{
+    rotate([ 0, 0, center_angle - angle / 2 - 90 ])
+        rotate_extrude( angle = angle )
+            children();
 }
 
 // flat text pushed straight out through the wall, kept to a skin the engraving's depth into the
@@ -698,6 +848,8 @@ module Core()
                 cylinder( r = dimmer_boss_r, h = dimmer_plate_top_z );
 
             _DimmerGuides();
+
+            _LockLugs();
         }
 
         translate([ 0, -controls_y, 0 ])
@@ -794,6 +946,20 @@ module _CenteredCube( size )
 {
     translate([ -size.x / 2, -size.y / 2, 0 ])
         cube( size );
+}
+
+// each lock's post up from the floor's rim, with the tooth sticking out of the top of it
+module _LockLugs()
+{
+    for( lock_angle = lock_angle_list )
+        _LockArc( lock_angle + lock_tooth_offset_angle, lock_tooth_angle )
+        {
+            translate([ core_r - lock_post_t, core_floor_h - DIFFERENCE_CLEARANCE ])
+                square([ lock_post_t, lock_tooth_top_z - core_floor_h + DIFFERENCE_CLEARANCE ]);
+
+            translate([ core_r - DIFFERENCE_CLEARANCE, lock_tooth_bottom_z ])
+                square([ lock_tooth_outer_r - core_r + DIFFERENCE_CLEARANCE, lock_tooth_h ]);
+        }
 }
 
 // a round bar across the ring, centered on its top edge, so it leaves a half round notch
