@@ -224,11 +224,6 @@ dimmer_shaft_table_clearance = 0.5;
 dimmer_pocket_d = 28.0;
 dimmer_pocket_wall = 2.0;
 
-// the neck's hole starts one layer above the bottom of the plate, so the plate's first layer
-// bridges the whole pocket instead of leaving the hole's edge floating in the air; poke that layer
-// out before fitting the dimmer
-dimmer_sacrificial_layer_h = 0.2;
-
 // a guide up each side of the board, hugging its widest parts, so it can't spin on the nut
 dimmer_guide_t = 2.0;
 dimmer_guide_clearance = 0.3;
@@ -736,17 +731,16 @@ module _DimmerGuides()
             _CenteredCube([ dimmer_guide_t, dimmer_board_z, guide_h ]);
 }
 
-// the finger pocket under the plate, and the hole through the plate for the pot's threads, closed
-// off at the bottom by one sacrificial layer
+// the finger pocket under the plate, and the hole through the plate for the pot's threads
 module _DimmerCut()
 {
     translate([ 0, 0, -DIFFERENCE_CLEARANCE ])
         cylinder( d = dimmer_pocket_d, h = dimmer_plate_bottom_z + DIFFERENCE_CLEARANCE );
 
-    translate([ 0, 0, dimmer_plate_bottom_z + dimmer_sacrificial_layer_h ])
+    translate([ 0, 0, dimmer_plate_bottom_z - DIFFERENCE_CLEARANCE ])
         cylinder(
             d = dimmer_bushing_d + dimmer_bushing_clearance,
-            h = dimmer_plate_h - dimmer_sacrificial_layer_h + DIFFERENCE_CLEARANCE
+            h = dimmer_plate_h + DIFFERENCE_CLEARANCE * 2
             );
 }
 
