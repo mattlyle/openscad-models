@@ -59,8 +59,8 @@ preview_spacing = 160.0;
 // the build script passes in the real version when it renders, so leave this as a placeholder
 BUILD_SCRIPT_VERSION = "vXX";
 
-// the version is engraved inside both parts: on the inner part's floor, in the strip just outside
-// the ring at the front, and on the outer part's inside wall, halfway between the two sets of text
+// the version is engraved inside both parts: in the middle of the inner part's floor, and on the
+// outer part's inside wall, halfway between the two sets of text
 version_font_size = 5.0;
 version_depth = 0.4;
 
@@ -154,7 +154,7 @@ core_floor_h = 3.0;
 // the spin lock that holds the core in: a tooth sticks out from a post on the core's rim in each
 // gap between the two runs of text; it slides up a slot in the base's inside wall, then the core
 // turns this far (counterclockwise from above, clockwise looking at the bottom) to carry the tooth
-// along a groove, over a bump that clicks it into place
+// along a groove, where friction holds it
 lock_travel_angle = 10.0;
 lock_tooth_w = 6.0;
 lock_tooth_h = 3.0;
@@ -166,12 +166,6 @@ lock_post_t = 1.6;
 lock_groove_depth = 1.5;
 lock_clearance = 0.3;
 lock_slot_clearance = 0.4;
-
-// the bump stands out from the back of the groove this far, more than the tooth's play, so the
-// post has to bend in to get the tooth past it; the tooth stops this far past it when locked
-lock_detent_d = 2.0;
-lock_detent_depth = 0.4;
-lock_detent_gap = 0.3;
 
 // the test piece: just the bottom of the base, this tall, to try the lock with the real core
 lock_test_h = 12.0;
@@ -340,7 +334,6 @@ strip_ring_top_z = text_top_top_z;
 
 base_ceiling_z = base_z - base_wall;
 
-version_floor_r = ( strip_ring_outer_r + core_r ) / 2;
 version_wall_angle = ( text_side_angle_list[ 0 ] + text_side_angle_list[ 1 ] ) / 2;
 version_wall_z = ( core_floor_h + base_ceiling_z ) / 2;
 
@@ -358,7 +351,7 @@ lock_groove_bottom_z = lock_tooth_bottom_z - lock_clearance;
 lock_groove_top_z = lock_tooth_top_z + lock_clearance;
 
 // each lock's groove is centered in a gap between the runs of text; the slot is at the start of
-// the groove, and the tooth ends up the travel along from it, with the bump just behind it
+// the groove, and the tooth ends up the travel along from it
 lock_angle_list = [
     for( i = [ 0 : len( text_side_angle_list ) - 1 ] )
         let( next_i = ( i + 1 ) % len( text_side_angle_list ) )
@@ -370,17 +363,10 @@ lock_angle_list = [
     ];
 lock_slot_offset_angle = ( lock_slot_angle - lock_groove_angle ) / 2;
 lock_tooth_offset_angle = lock_slot_offset_angle + lock_travel_angle;
-lock_detent_offset_angle = lock_tooth_offset_angle
-    - ( lock_tooth_w / 2 + lock_detent_gap + lock_detent_d / 2 ) * lock_mm_to_angle;
 
 assert(
-    lock_tooth_w + lock_slot_clearance + lock_detent_gap + lock_detent_d
-        <= lock_travel_angle / lock_mm_to_angle,
-    "the lock's travel is too short to carry the tooth out of its slot and over the bump"
-    );
-assert(
-    lock_detent_depth > lock_clearance,
-    "the lock's bump doesn't stand out past the tooth's play, so it won't click"
+    lock_tooth_w + lock_slot_clearance * 2 <= lock_travel_angle / lock_mm_to_angle,
+    "the lock's travel is too short to carry the tooth clear of its slot"
     );
 assert(
     lock_groove_angle <= 360 / len( text_side_angle_list ) - text_bottom_max_angle,
@@ -730,41 +716,25 @@ module LockTestShell()
     }
 }
 
-// each lock's slot up from the bottom, and its groove along the wall, less the bump
+// each lock's slot up from the bottom, and its groove along the wall
 module _LockCuts()
 {
     for( lock_angle = lock_angle_list )
-        difference()
-        {
-            union()
-            {
-                _LockArc( lock_angle + lock_slot_offset_angle, lock_slot_angle )
-                    translate([ base_inner_r - DIFFERENCE_CLEARANCE, -DIFFERENCE_CLEARANCE ])
-                        square([
-                            lock_groove_depth + DIFFERENCE_CLEARANCE,
-                            lock_groove_top_z + DIFFERENCE_CLEARANCE
-                            ]);
+    {
+        _LockArc( lock_angle + lock_slot_offset_angle, lock_slot_angle )
+            translate([ base_inner_r - DIFFERENCE_CLEARANCE, -DIFFERENCE_CLEARANCE ])
+                square([
+                    lock_groove_depth + DIFFERENCE_CLEARANCE,
+                    lock_groove_top_z + DIFFERENCE_CLEARANCE
+                    ]);
 
-                _LockArc( lock_angle, lock_groove_angle )
-                    translate([ base_inner_r - DIFFERENCE_CLEARANCE, lock_groove_bottom_z ])
-                        square([
-                            lock_groove_depth + DIFFERENCE_CLEARANCE,
-                            lock_groove_top_z - lock_groove_bottom_z
-                            ]);
-            }
-
-            rotate([ 0, 0, lock_angle + lock_detent_offset_angle ])
-                translate([
-                    0,
-                    -( lock_groove_outer_r + lock_detent_d / 2 - lock_detent_depth ),
-                    lock_groove_bottom_z - DIFFERENCE_CLEARANCE
-                    ])
-                    cylinder(
-                        d = lock_detent_d,
-                        h = lock_groove_top_z - lock_groove_bottom_z + DIFFERENCE_CLEARANCE * 2,
-                        $fn = 32
-                        );
-        }
+        _LockArc( lock_angle, lock_groove_angle )
+            translate([ base_inner_r - DIFFERENCE_CLEARANCE, lock_groove_bottom_z ])
+                square([
+                    lock_groove_depth + DIFFERENCE_CLEARANCE,
+                    lock_groove_top_z - lock_groove_bottom_z
+                    ]);
+    }
 }
 
 // the given profile (x is the radius) swept round the given angle, centered on center_angle,
@@ -860,8 +830,8 @@ module Core()
 
         _StripLeadNotch();
 
-        // the version, reading from above with its top toward the center
-        translate([ 0, -version_floor_r, core_floor_h - version_depth ])
+        // the version, in the middle, reading from above with its top toward the back
+        translate([ 0, 0, core_floor_h - version_depth ])
             linear_extrude( version_depth + DIFFERENCE_CLEARANCE )
                 _VersionText();
     }
