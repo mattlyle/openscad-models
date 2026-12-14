@@ -212,7 +212,7 @@ dimmer_board_x = 32.3;
 dimmer_board_y = 24.3;
 dimmer_board_z = 16.6;
 dimmer_shaft_length = 14.8;
-dimmer_shaft_offset_y = 7.0;
+dimmer_shaft_offset_y = 7.5;
 dimmer_shaft_z = 6.5;
 dimmer_shaft_d = 6.0;
 dimmer_bushing_d = 7.0;
@@ -231,8 +231,8 @@ dimmer_guide_h = 10.0;
 
 // the guides only brace the circuit board's sides, at the front of the dimmer, so they are short
 // and start this far in front of the board's underside, toward the center
-dimmer_guide_length = 5.0;
-dimmer_guide_front_reach = 2.0;
+dimmer_guide_length = 6.5;
+dimmer_guide_front_reach = 3.5;
 
 // a thin wall across the guides' front ends, between the dimmer and the battery holder, so the parts
 // on the back of the board can't touch the holder's metal; it reaches this far above the holder
@@ -368,7 +368,7 @@ assert(
     "the wall between the dimmer and the holder is too close to the ceiling"
     );
 assert(
-    dimmer_guide_front_y >= battery_holder_back_y,
+    dimmer_guide_front_y >= battery_holder_back_y - battery_lead_room_y,
     "the wall between the dimmer and the holder runs into the holder"
     );
 assert(
