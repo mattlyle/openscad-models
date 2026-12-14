@@ -229,6 +229,11 @@ dimmer_guide_t = 2.0;
 dimmer_guide_clearance = 0.3;
 dimmer_guide_h = 10.0;
 
+// the guides only brace the circuit board's sides, at the front of the dimmer, so they are short
+// and start this far in front of the board's underside, toward the center
+dimmer_guide_length = 5.0;
+dimmer_guide_front_reach = 2.0;
+
 // at least this much between the dimmer and the holder, and between the parts and the ceiling
 parts_gap_min = 1.0;
 
@@ -337,6 +342,8 @@ dimmer_front_y = controls_y - dimmer_shaft_z;
 dimmer_back_y = dimmer_front_y + dimmer_board_z;
 dimmer_side_x_list = [ -dimmer_shaft_offset_y, dimmer_board_y - dimmer_shaft_offset_y ];
 dimmer_boss_r = dimmer_pocket_d / 2 + dimmer_pocket_wall;
+dimmer_guide_front_y = dimmer_front_y - dimmer_guide_front_reach;
+dimmer_guide_back_y = dimmer_guide_front_y + dimmer_guide_length;
 dimmer_guide_x_list = [
     dimmer_side_x_list[ 0 ] - dimmer_guide_clearance - dimmer_guide_t / 2,
     dimmer_side_x_list[ 1 ] + dimmer_guide_clearance + dimmer_guide_t / 2
@@ -364,7 +371,7 @@ assert(
     "the rocker's sleeve runs into the strip ring"
     );
 assert(
-    max([ for( x = dimmer_guide_x_list ) norm([ abs( x ) + dimmer_guide_t / 2, dimmer_back_y ]) ])
+    max([ for( x = dimmer_guide_x_list ) norm([ abs( x ) + dimmer_guide_t / 2, dimmer_guide_back_y ]) ])
         <= strip_ring_inner_r,
     "the dimmer's guides run into the strip ring"
     );
@@ -727,8 +734,12 @@ module _DimmerGuides()
     guide_h = dimmer_plate_top_z + dimmer_guide_h - core_floor_h + DIFFERENCE_CLEARANCE;
 
     for( x = dimmer_guide_x_list )
-        translate([ x, ( dimmer_front_y + dimmer_back_y ) / 2, core_floor_h - DIFFERENCE_CLEARANCE ])
-            _CenteredCube([ dimmer_guide_t, dimmer_board_z, guide_h ]);
+        translate([
+            x,
+            ( dimmer_guide_front_y + dimmer_guide_back_y ) / 2,
+            core_floor_h - DIFFERENCE_CLEARANCE
+            ])
+            _CenteredCube([ dimmer_guide_t, dimmer_guide_length, guide_h ]);
 }
 
 // the finger pocket under the plate, and the hole through the plate for the pot's threads
