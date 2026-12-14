@@ -197,7 +197,7 @@ rocker_color = "teal";
 // the rocker sits this far up off the table, so it can't be pressed by it
 rocker_table_clearance = 0.5;
 rocker_recess_clearance = 0.5;
-rocker_sleeve_clearance = 0.2;
+rocker_sleeve_clearance = 0.5;
 rocker_sleeve_h = 6.0;
 rocker_sleeve_wall = 2.0;
 rocker_groove_h = 2.0;
