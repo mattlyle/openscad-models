@@ -253,7 +253,7 @@ dimmer_pocket_wall = 2.0;
 // a guide up each side of the board, hugging its widest parts, so it can't spin on the nut
 dimmer_guide_t = 2.0;
 dimmer_guide_clearance = 0.3;
-dimmer_guide_h = 10.0;
+dimmer_guide_h = 14.0;
 
 // the guides only brace the circuit board's sides, at the front of the dimmer, so they are short
 // and start this far in front of the board's underside, toward the center
