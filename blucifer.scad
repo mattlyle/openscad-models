@@ -189,6 +189,9 @@ battery_holder_front_shift = 6.0;
 battery_color = "black";
 battery_lead_room_color = "red";
 
+// in the preview the leads' room spans this much of the holder's width, centered
+battery_lead_room_x_fraction = 2 / 3;
+
 // a peg under each corner of the holder, and a guide along each long side to stop it turning or
 // sliding sideways; the guides reach this far up the holder's sides
 battery_peg_d = 6.0;
@@ -717,9 +720,19 @@ module _CoreWithParts()
         color( battery_color )
             cube([ battery_holder_x, battery_holder_y, battery_holder_z ]);
 
-        translate([ 0, battery_holder_y, 0 ])
+        // the leads leave from the holder's front end; drawn there they poke past the strip ring, but
+        // in real life they exit about a third of the way in, where the ring has room for them
+        translate([
+            battery_holder_x * ( 1 - battery_lead_room_x_fraction ) / 2,
+            -battery_lead_room_y,
+            0
+            ])
             color( battery_lead_room_color, 0.4 )
-                cube([ battery_holder_x, battery_lead_room_y, battery_holder_z ]);
+                cube([
+                    battery_holder_x * battery_lead_room_x_fraction,
+                    battery_lead_room_y,
+                    battery_holder_z
+                    ]);
     }
 
     // the rocker: bezel and rocker below the ledge, body and prongs above
