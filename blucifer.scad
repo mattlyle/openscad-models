@@ -91,7 +91,11 @@ text_skin = 1.2;
 text_font = "Liberation Sans:style=Bold";
 
 text_top_line = "Order of";
-text_top_font_size = 6.75;
+text_top_font_size = 8.5;
+
+// the top line is small, so its strokes are too thin to print well; each letter is grown this much
+// all round, and spaced out by the same, to make it heavier
+text_top_bold = 0.15;
 
 // sized to fill the wall under the top line, as large as fits both of these limits
 text_bottom_line = "BLUCIFER";
@@ -298,13 +302,14 @@ text_top_metrics = textmetrics( text = text_top_line, size = text_top_font_size,
 // textmetrics scales with the font size, so size 1 metrics give the size that fits each limit
 text_bottom_size_1_metrics = textmetrics( text = text_bottom_line, size = 1, font = text_font );
 
-// the top line sits right under the bevel
-text_top_top_z = base_z - base_top_bevel - text_margin_z;
-text_top_baseline_z = text_top_top_z - text_top_metrics.size.y - text_top_metrics.position.y;
+// the top line's height, grown by its bold all round
+text_top_z = text_top_metrics.size.y + text_top_bold * 2;
 
-// the space left for the bottom line, between the top line and the bottom edge
-text_bottom_space_z = text_top_top_z
-    - text_top_metrics.size.y
+// the space left for the bottom line, with the top line right under the bevel
+text_bottom_space_z = base_z
+    - base_top_bevel
+    - text_margin_z
+    - text_top_z
     - text_line_gap
     - text_margin_z;
 
@@ -314,10 +319,19 @@ text_bottom_font_size = min(
     );
 text_bottom_z = text_bottom_size_1_metrics.size.y * text_bottom_font_size;
 
-// centered in its space, in case the width limit is the one that set the size
+// when the width limit is the one that set the bottom line's size, there's height to spare; the two
+// lines stay text_line_gap apart, and the spare height is split above and below them
+text_spare_z = text_bottom_space_z - text_bottom_z;
+
 text_bottom_baseline_z = text_margin_z
-    + ( text_bottom_space_z - text_bottom_z ) / 2
+    + text_spare_z / 2
     - text_bottom_size_1_metrics.position.y * text_bottom_font_size;
+
+text_top_top_z = base_z - base_top_bevel - text_margin_z - text_spare_z / 2;
+text_top_baseline_z = text_top_top_z
+    - text_top_bold
+    - text_top_metrics.size.y
+    - text_top_metrics.position.y;
 
 text_cut_inner_r = base_r - base_wall - text_cut_overrun;
 
@@ -1107,7 +1121,7 @@ module _BothTextLines()
         rotate([ 0, 0, side_angle ])
         {
             translate([ 0, 0, text_top_baseline_z ])
-                _WrappedText( text_top_line, text_top_font_size );
+                _WrappedText( text_top_line, text_top_font_size, text_top_bold );
 
             translate([ 0, 0, text_bottom_baseline_z ])
                 _WrappedText( text_bottom_line, text_bottom_font_size );
@@ -1141,10 +1155,11 @@ module _BaseProfile( mirrored = false )
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 // each character stands flat at its own angle around the base, centered on -y and reading left to
-// right from outside; it's extruded from the center out past the wall
-module _WrappedText( text_string, font_size )
+// right from outside; it's extruded from the center out past the wall; bold grows each letter's
+// outline by that much, and its spacing to match
+module _WrappedText( text_string, font_size, bold = 0 )
 {
-    advance_list = _TextAdvanceList( text_string, font_size );
+    advance_list = [ for( advance = _TextAdvanceList( text_string, font_size ) ) advance + bold * 2 ];
     total_x = SumList( advance_list );
 
     for( i = [ 0 : len( text_string ) - 1 ] )
@@ -1155,13 +1170,14 @@ module _WrappedText( text_string, font_size )
         rotate([ 0, 0, arc_x / base_r * 180 / PI ])
             rotate([ 90, 0, 0 ])
                 linear_extrude( base_r + base_wall )
-                    text(
-                        text_string[ i ],
-                        size = font_size,
-                        font = text_font,
-                        halign = "center",
-                        valign = "baseline"
-                        );
+                    offset( r = bold )
+                        text(
+                            text_string[ i ],
+                            size = font_size,
+                            font = text_font,
+                            halign = "center",
+                            valign = "baseline"
+                            );
     }
 }
 
