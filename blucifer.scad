@@ -90,7 +90,7 @@ text_skin = 1.2;
 
 text_font = "Liberation Sans:style=Bold";
 
-text_top_line = "Order of";
+text_top_line = "ORDER OF";
 text_top_font_size = 8.5;
 
 // the top line is small, so its strokes are too thin to print well; each letter is grown this much
