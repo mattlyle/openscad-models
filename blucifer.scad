@@ -257,8 +257,14 @@ dimmer_guide_h = 10.0;
 
 // the guides only brace the circuit board's sides, at the front of the dimmer, so they are short
 // and start this far in front of the board's underside, toward the center
-dimmer_guide_length = 8.0;
 dimmer_guide_front_reach = 5.0;
+
+// a small square tab, the guide's full height, on each guide's back end hooks over the parts side
+// of the circuit board, so the board can't tip back off the guides even without the pot's nut;
+// the guides run back just far enough to carry them; the board's thickness is a guess until
+// measured
+dimmer_pcb_t = 1.6;
+dimmer_tab_w = 2.0;
 
 // a thin wall across the guides' front ends, between the dimmer and the battery holder, so the parts
 // on the back of the board can't touch the holder's metal; it reaches this far above the holder
@@ -448,7 +454,9 @@ dimmer_back_y = dimmer_front_y + dimmer_board_z;
 dimmer_side_x_list = [ -dimmer_shaft_offset_y, dimmer_board_y - dimmer_shaft_offset_y ];
 dimmer_boss_r = dimmer_pocket_d / 2 + dimmer_pocket_wall;
 dimmer_guide_front_y = dimmer_front_y - dimmer_guide_front_reach;
-dimmer_guide_back_y = dimmer_guide_front_y + dimmer_guide_length;
+dimmer_tab_front_y = dimmer_front_y + dimmer_pcb_t + dimmer_guide_clearance;
+dimmer_guide_back_y = dimmer_tab_front_y + dimmer_tab_w;
+dimmer_guide_top_z = dimmer_plate_top_z + dimmer_guide_h;
 dimmer_wall_top_z = battery_holder_top_z + dimmer_wall_above_holder;
 dimmer_guide_x_list = [
     dimmer_side_x_list[ 0 ] - dimmer_guide_clearance - dimmer_guide_t / 2,
@@ -953,7 +961,7 @@ module _RockerCut()
 // pocket is cut out from under them afterwards, so over the pocket they hang from the plate
 module _DimmerGuides()
 {
-    guide_h = dimmer_plate_top_z + dimmer_guide_h - core_floor_h + DIFFERENCE_CLEARANCE;
+    guide_h = dimmer_guide_top_z - core_floor_h + DIFFERENCE_CLEARANCE;
 
     for( x = dimmer_guide_x_list )
         translate([
@@ -961,7 +969,19 @@ module _DimmerGuides()
             ( dimmer_guide_front_y + dimmer_guide_back_y ) / 2,
             core_floor_h - DIFFERENCE_CLEARANCE
             ])
-            _CenteredCube([ dimmer_guide_t, dimmer_guide_length, guide_h ]);
+            _CenteredCube([ dimmer_guide_t, dimmer_guide_back_y - dimmer_guide_front_y, guide_h ]);
+
+    // each tab points in toward the board from its guide's inner face
+    for( side = [ 0, 1 ] )
+    {
+        inward = side == 0 ? 1 : -1;
+        face_x = dimmer_guide_x_list[ side ] + inward * dimmer_guide_t / 2;
+
+        translate([ face_x, dimmer_tab_front_y, core_floor_h - DIFFERENCE_CLEARANCE ])
+            mirror([ side, 0, 0 ])
+                translate([ -DIFFERENCE_CLEARANCE, 0, 0 ])
+                    cube([ dimmer_tab_w + DIFFERENCE_CLEARANCE, dimmer_tab_w, guide_h ]);
+    }
 
     // the wall runs from the outside of one guide to the outside of the other
     translate([
