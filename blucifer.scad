@@ -257,7 +257,7 @@ dimmer_guide_h = 10.0;
 
 // the guides only brace the circuit board's sides, at the front of the dimmer, so they are short
 // and start this far in front of the board's underside, toward the center
-dimmer_guide_front_reach = 5.0;
+dimmer_guide_front_reach = 6.0;
 
 // a small square tab, the guide's full height, on each guide's back end hooks over the parts side
 // of the circuit board, so the board can't tip back off the guides even without the pot's nut;
