@@ -277,7 +277,7 @@ strip_ring_clearance = 0.5;
 // sits in the gap between the two runs of text, where the strips' ends are hidden
 strip_lead_notch_r = 3.0;
 
-// the strip, measured; two rows of it go round the ring, one behind each line of text
+// the strip, measured; two rows of it go round the ring
 strip_w = 8.1;
 strip_t = 2.0;
 strip_color = "white";
@@ -291,6 +291,21 @@ strip_ledge_play = 0.4;
 
 // at least this much between the face of the strip and the inside of the base's wall
 strip_light_gap_min = 5.0;
+
+// each row's middle sits this far up the text, from the bottom of the bottom line to the top of the
+// top line, so the light from both rows overlaps on both lines
+strip_row_height_fraction_list = [ 0.25, 0.70 ];
+
+// tabs stick out from the strip ring above the top row, to just short of the base's wall, so the
+// core stays square as it slides in; each side has one above each of these letters of the bottom
+// line (the L and the E), where the top line doesn't reach, so they shade no letters; their
+// undersides slope up at 45 degrees so they print without support, and their top outside edges are
+// chamfered so they slide past the edges of the letter holes
+core_guide_letter_index_list = [ 1, 6 ];
+core_guide_w = 8.0;
+core_guide_clearance = 0.5;
+core_guide_face_h = 1.0;
+core_guide_chamfer = 1.0;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // calculations
@@ -484,11 +499,10 @@ strip_light_gap = base_inner_r - ( strip_ring_outer_r + strip_t );
 strip_row_slot_h = strip_w + strip_ledge_play;
 strip_row_ledged_h = strip_row_slot_h + strip_ledge_h * 2;
 
-// the bottom row is centered on the bottom line; the top line is shorter than the strip is wide, so
-// the top row's upper ledge sits flush with the top of the ring rather than sticking out above it
+text_block_bottom_z = text_margin_z + text_spare_z / 2;
 strip_row_bottom_z_list = [
-    text_margin_z + text_bottom_space_z / 2 - strip_w / 2,
-    strip_ring_top_z - strip_ledge_h - strip_ledge_play / 2 - strip_w
+    for( fraction = strip_row_height_fraction_list )
+        text_block_bottom_z + ( text_top_top_z - text_block_bottom_z ) * fraction - strip_w / 2
     ];
 
 assert(
@@ -498,6 +512,46 @@ assert(
 assert(
     strip_row_bottom_z_list[ 0 ] - strip_ledge_play / 2 - strip_ledge_h >= core_floor_h,
     "the bottom strip row's lower ledge runs into the floor"
+    );
+
+// the guides start on top of the top row's upper ledge
+core_guide_bottom_z = strip_row_bottom_z_list[ 1 ] + strip_w + strip_ledge_play / 2 + strip_ledge_h;
+core_guide_tip_r = base_inner_r - core_guide_clearance;
+core_guide_tip_bottom_z = core_guide_bottom_z + core_guide_tip_r - strip_ring_outer_r;
+core_guide_top_z = core_guide_tip_bottom_z + core_guide_face_h + core_guide_chamfer;
+core_guide_angle = core_guide_w / core_guide_tip_r * 180 / PI;
+
+// the inside of the wall is straight up to where the 45 degree bevel's inside starts
+base_inner_wall_top_z = base_z - base_top_bevel - base_wall * ( sqrt( 2 ) - 1 );
+
+text_bottom_advance_list = _TextAdvanceList( text_bottom_line, text_bottom_font_size );
+core_guide_angle_list = [
+    for( side_angle = text_side_angle_list, i = core_guide_letter_index_list )
+        side_angle
+            + (
+                SumTo( text_bottom_advance_list, i )
+                + text_bottom_advance_list[ i ] / 2
+                - SumList( text_bottom_advance_list ) / 2
+            ) / base_r * 180 / PI
+    ];
+
+// half the top line's spread round the base, bold and all
+text_top_half_angle = SumList([
+    for( advance = _TextAdvanceList( text_top_line, text_top_font_size ) )
+        advance + text_top_bold * 2
+    ]) / 2 / base_r * 180 / PI;
+
+assert(
+    core_guide_top_z <= base_inner_wall_top_z,
+    "the core's guides reach up into the bevel, where the wall leans in"
+    );
+assert(
+    min([
+        for( side_angle = text_side_angle_list, angle = core_guide_angle_list )
+            let( offset = abs( ( angle - side_angle + 540 ) % 360 - 180 ) )
+                offset < 90 ? offset : 360
+        ]) - core_guide_angle / 2 >= text_top_half_angle,
+    "a core guide is under the top line, where it would shade the letters"
     );
 
 assert(
@@ -743,14 +797,14 @@ module _LockCuts()
 {
     for( lock_angle = lock_angle_list )
     {
-        _LockArc( lock_angle + lock_slot_offset_angle, lock_slot_angle )
+        _ArcSweep( lock_angle + lock_slot_offset_angle, lock_slot_angle )
             translate([ base_inner_r - DIFFERENCE_CLEARANCE, -DIFFERENCE_CLEARANCE ])
                 square([
                     lock_groove_depth + DIFFERENCE_CLEARANCE,
                     lock_groove_top_z + DIFFERENCE_CLEARANCE
                     ]);
 
-        _LockArc( lock_angle, lock_groove_angle )
+        _ArcSweep( lock_angle, lock_groove_angle )
             translate([ base_inner_r - DIFFERENCE_CLEARANCE, lock_groove_bottom_z ])
                 square([
                     lock_groove_depth + DIFFERENCE_CLEARANCE,
@@ -761,7 +815,7 @@ module _LockCuts()
 
 // the given profile (x is the radius) swept round the given angle, centered on center_angle,
 // where 0 is the front (-y) like the text's angles
-module _LockArc( center_angle, angle )
+module _ArcSweep( center_angle, angle )
 {
     rotate([ 0, 0, center_angle - angle / 2 - 90 ])
         rotate_extrude( angle = angle )
@@ -842,6 +896,8 @@ module Core()
             _DimmerGuides();
 
             _LockLugs();
+
+            _CoreGuides();
         }
 
         translate([ 0, -controls_y, 0 ])
@@ -940,11 +996,25 @@ module _CenteredCube( size )
         cube( size );
 }
 
+// each guide, out from the strip ring above the top row
+module _CoreGuides()
+{
+    for( angle = core_guide_angle_list )
+        _ArcSweep( angle, core_guide_angle )
+            polygon([
+                [ strip_ring_outer_r - DIFFERENCE_CLEARANCE, core_guide_bottom_z ],
+                [ core_guide_tip_r, core_guide_tip_bottom_z ],
+                [ core_guide_tip_r, core_guide_tip_bottom_z + core_guide_face_h ],
+                [ core_guide_tip_r - core_guide_chamfer, core_guide_top_z ],
+                [ strip_ring_outer_r - DIFFERENCE_CLEARANCE, core_guide_top_z ]
+                ]);
+}
+
 // each lock's post up from the floor's rim, with the tooth sticking out of the top of it
 module _LockLugs()
 {
     for( lock_angle = lock_angle_list )
-        _LockArc( lock_angle + lock_tooth_offset_angle, lock_tooth_angle )
+        _ArcSweep( lock_angle + lock_tooth_offset_angle, lock_tooth_angle )
         {
             translate([ core_r - lock_post_t, core_floor_h - DIFFERENCE_CLEARANCE ])
                 square([ lock_post_t, lock_tooth_top_z - core_floor_h + DIFFERENCE_CLEARANCE ]);
