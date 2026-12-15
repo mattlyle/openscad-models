@@ -84,8 +84,9 @@ text_color = "white";
 base_wall = 3.0;
 
 // the letters go all the way through the base; the text part only fills this much of each hole,
-// flush with the outside, so it's thin enough for the leds to shine through
-text_skin = 0.6;
+// flush with the outside, so it's thin enough for the leds to shine through; thick enough for two
+// full walls, so the slicer can print the letters' edges cleanly against the base's
+text_skin = 1.2;
 
 text_font = "Liberation Sans:style=Bold";
 
