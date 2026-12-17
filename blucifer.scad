@@ -60,8 +60,8 @@ preview_spacing = 160.0;
 // the build script passes in the real version when it renders, so leave this as a placeholder
 BUILD_SCRIPT_VERSION = "vXX";
 
-// the version is engraved inside both parts: in the middle of the inner part's floor, and on the
-// outer part's inside wall, halfway between the two sets of text
+// the version is engraved inside both parts: on the inner part's floor in front of the
+// protoboard, and on the outer part's inside wall, halfway between the two sets of text
 version_font_size = 5.0;
 version_depth = 0.4;
 
@@ -277,6 +277,21 @@ dimmer_wall_above_holder = 1.0;
 // at least this much between the dimmer and the holder, and between the parts and the ceiling
 parts_gap_min = 1.0;
 
+// the square protoboard for the resistors and wire splices sits under the battery holder, just in
+// front of the dimmer's pocket, on a short standoff at each corner with a pin up through its
+// mounting hole; the standoffs lift it so the solder joints underneath clear the floor; the holes'
+// edges sit this far in from the board's edges, and the pins' tips are chamfered to find them
+protoboard_size = 30.2;
+protoboard_t = 1.5;
+protoboard_hole_d = 3.0;
+protoboard_hole_edge = 1.0;
+protoboard_standoff_d = 5.5;
+protoboard_standoff_h = 4.0;
+protoboard_pin_clearance = 0.3;
+protoboard_pin_above = 3.0;
+protoboard_pin_chamfer = 0.5;
+protoboard_color = "green";
+
 // the led strip sticks round the outside of this ring, facing out through the letters; it clears
 // the holder's corners, and runs up from the floor to the top of the text
 strip_ring_wall = 1.6;
@@ -466,6 +481,16 @@ dimmer_guide_x_list = [
     dimmer_side_x_list[ 1 ] + dimmer_guide_clearance + dimmer_guide_t / 2
     ];
 
+// the board's back edge stops just short of the dimmer's pocket, and the version moves to the
+// floor between the board's front edge and the rocker's sleeve, so the board doesn't hide it
+protoboard_back_y = controls_y - dimmer_boss_r - parts_gap_min;
+protoboard_center_y = protoboard_back_y - protoboard_size / 2;
+protoboard_front_y = protoboard_back_y - protoboard_size;
+protoboard_hole_offset = protoboard_size / 2 - protoboard_hole_edge - protoboard_hole_d / 2;
+protoboard_bottom_z = core_floor_h + protoboard_standoff_h;
+rocker_boss_back_y = -controls_y + rocker_boss_y / 2;
+version_floor_y = ( protoboard_front_y + rocker_boss_back_y ) / 2;
+
 assert(
     battery_holder_top_z + parts_gap_min <= base_ceiling_z,
     str( "the battery holder's top, at ", battery_holder_top_z, ", is too close to the ceiling" )
@@ -503,6 +528,19 @@ assert(
 assert(
     controls_y + dimmer_boss_r <= strip_ring_outer_r,
     "the dimmer's pocket pokes out past the strip ring"
+    );
+assert(
+    protoboard_front_y - rocker_boss_back_y >= version_font_size + parts_gap_min * 2,
+    "there's no room for the version between the protoboard and the rocker's sleeve"
+    );
+assert(
+    norm([ protoboard_size / 2, protoboard_back_y ]) + parts_gap_min
+        <= norm([ battery_peg_x, battery_peg_y_list[ 1 ] ]) - battery_peg_d / 2,
+    "the protoboard runs into the battery holder's back pegs"
+    );
+assert(
+    protoboard_bottom_z + protoboard_t + parts_gap_min <= battery_holder_bottom_z,
+    "the protoboard is too close to the battery holder"
     );
 strip_light_gap = base_inner_r - ( strip_ring_outer_r + strip_t );
 
@@ -714,10 +752,17 @@ module _CoreWithParts()
     color( core_color )
         Core();
 
+    // the protoboard on its standoffs, drawn before the see-through parts so
+    // they don't hide it in the preview
+    translate([ 0, protoboard_center_y, protoboard_bottom_z ])
+        color( protoboard_color )
+            _CenteredCube([ protoboard_size, protoboard_size, protoboard_t ]);
+
     // the holder and its leads' room together are centered across, shifted forward, up on the pegs
     translate([ -battery_holder_x / 2, battery_holder_front_y, battery_holder_bottom_z ])
     {
-        color( battery_color )
+        // see-through, so the protoboard and wiring underneath show
+        color( battery_color, 0.4 )
             cube([ battery_holder_x, battery_holder_y, battery_holder_z ]);
 
         // the leads leave from the holder's front end; drawn there they poke past the strip ring, but
@@ -919,6 +964,8 @@ module Core()
             _LockLugs();
 
             _CoreGuides();
+
+            _ProtoboardStandoffs();
         }
 
         translate([ 0, -controls_y, 0 ])
@@ -929,8 +976,8 @@ module Core()
 
         _StripLeadNotch();
 
-        // the version, in the middle, reading from above with its top toward the back
-        translate([ 0, 0, core_floor_h - version_depth ])
+        // the version, in front of the protoboard, reading from above with its top toward the back
+        translate([ 0, version_floor_y, core_floor_h - version_depth ])
             linear_extrude( version_depth + DIFFERENCE_CLEARANCE )
                 _VersionText();
     }
@@ -1007,6 +1054,35 @@ module _DimmerGuides()
             dimmer_wall_t,
             dimmer_wall_top_z - core_floor_h + DIFFERENCE_CLEARANCE
             ]);
+}
+
+// a standoff under each corner of the protoboard, with a pin up through its hole
+module _ProtoboardStandoffs()
+{
+    pin_d = protoboard_hole_d - protoboard_pin_clearance;
+    pin_h = protoboard_t + protoboard_pin_above;
+
+    for( x = [ -protoboard_hole_offset, protoboard_hole_offset ],
+        y = [ -protoboard_hole_offset, protoboard_hole_offset ] )
+        translate([ x, protoboard_center_y + y, core_floor_h - DIFFERENCE_CLEARANCE ])
+        {
+            cylinder(
+                d = protoboard_standoff_d,
+                h = protoboard_standoff_h + DIFFERENCE_CLEARANCE
+                );
+
+            translate([ 0, 0, protoboard_standoff_h ])
+            {
+                cylinder( d = pin_d, h = pin_h - protoboard_pin_chamfer );
+
+                translate([ 0, 0, pin_h - protoboard_pin_chamfer - DIFFERENCE_CLEARANCE ])
+                    cylinder(
+                        d1 = pin_d,
+                        d2 = pin_d - protoboard_pin_chamfer * 2,
+                        h = protoboard_pin_chamfer + DIFFERENCE_CLEARANCE
+                        );
+            }
+        }
 }
 
 // the finger pocket under the plate, and the hole through the plate for the pot's threads
