@@ -60,8 +60,8 @@ preview_spacing = 160.0;
 // the build script passes in the real version when it renders, so leave this as a placeholder
 BUILD_SCRIPT_VERSION = "vXX";
 
-// the version is engraved inside both parts: on the inner part's floor in front of the
-// protoboard, and on the outer part's inside wall, halfway between the two sets of text
+// the version is engraved inside both parts: on the inner part's floor beside the rocker's
+// sleeve, and on the outer part's inside wall, halfway between the two sets of text
 version_font_size = 5.0;
 version_depth = 0.4;
 
@@ -277,14 +277,18 @@ dimmer_wall_above_holder = 1.0;
 // at least this much between the dimmer and the holder, and between the parts and the ceiling
 parts_gap_min = 1.0;
 
-// the square protoboard for the resistors and wire splices sits under the battery holder, just in
-// front of the dimmer's pocket, on a short standoff at each corner with a pin up through its
-// mounting hole; the standoffs lift it so the solder joints underneath clear the floor; the holes'
-// edges sit this far in from the board's edges, and the pins' tips are chamfered to find them
-protoboard_size = 30.2;
+// the protoboard for the resistors and wire splices sits under the battery holder, its long side
+// running side to side, squeezed between the holder's back pegs and the rocker's sleeve; it rests
+// on a short standoff at each corner with a pin up through its mounting hole; the standoffs lift it
+// so the solder joints underneath clear the floor; the holes' centers sit this far in from the
+// board's edges, and the pins' tips are chamfered to find them; the slot is tight, so the board
+// only keeps this small gap from the pegs and the sleeve
+protoboard_x = 50.8;
+protoboard_y = 38.2;
 protoboard_t = 1.5;
-protoboard_hole_d = 3.0;
-protoboard_hole_edge = 1.0;
+protoboard_hole_d = 2.0;
+protoboard_hole_inset = 3.25;
+protoboard_gap = 0.2;
 protoboard_standoff_d = 5.5;
 protoboard_standoff_h = 4.0;
 protoboard_pin_clearance = 0.3;
@@ -481,15 +485,29 @@ dimmer_guide_x_list = [
     dimmer_side_x_list[ 1 ] + dimmer_guide_clearance + dimmer_guide_t / 2
     ];
 
-// the board's back edge stops just short of the dimmer's pocket, and the version moves to the
-// floor between the board's front edge and the rocker's sleeve, so the board doesn't hide it
-protoboard_back_y = controls_y - dimmer_boss_r - parts_gap_min;
-protoboard_center_y = protoboard_back_y - protoboard_size / 2;
-protoboard_front_y = protoboard_back_y - protoboard_size;
-protoboard_hole_offset = protoboard_size / 2 - protoboard_hole_edge - protoboard_hole_d / 2;
-protoboard_bottom_z = core_floor_h + protoboard_standoff_h;
+// the board's back corners tuck in front of the round back pegs, or the dimmer's pocket if the
+// board is narrow enough to pass between the pegs; its front edge stops at the rocker's sleeve,
+// and it's centered in the slot between
+protoboard_peg_dx = battery_peg_x - protoboard_x / 2;
+protoboard_peg_reach = battery_peg_d / 2 + protoboard_gap;
+protoboard_dimmer_limit_y = controls_y - dimmer_boss_r - protoboard_gap;
+protoboard_back_limit_y = protoboard_peg_dx >= protoboard_peg_reach
+    ? protoboard_dimmer_limit_y
+    : min(
+        protoboard_dimmer_limit_y,
+        battery_peg_y_list[ 1 ]
+            - sqrt( protoboard_peg_reach ^ 2 - max( protoboard_peg_dx, 0 ) ^ 2 )
+        );
 rocker_boss_back_y = -controls_y + rocker_boss_y / 2;
-version_floor_y = ( protoboard_front_y + rocker_boss_back_y ) / 2;
+protoboard_front_limit_y = rocker_boss_back_y + protoboard_gap;
+protoboard_center_y = ( protoboard_back_limit_y + protoboard_front_limit_y ) / 2;
+protoboard_hole_x = protoboard_x / 2 - protoboard_hole_inset;
+protoboard_hole_y = protoboard_y / 2 - protoboard_hole_inset;
+protoboard_bottom_z = core_floor_h + protoboard_standoff_h;
+
+// the board covers the floor in front of the dimmer, so the version goes on the floor beside the
+// rocker's sleeve, halfway out to the front pegs, reading front to back
+version_floor_x = ( rocker_boss_x / 2 + battery_peg_x - battery_peg_d / 2 ) / 2;
 
 assert(
     battery_holder_top_z + parts_gap_min <= base_ceiling_z,
@@ -530,13 +548,15 @@ assert(
     "the dimmer's pocket pokes out past the strip ring"
     );
 assert(
-    protoboard_front_y - rocker_boss_back_y >= version_font_size + parts_gap_min * 2,
-    "there's no room for the version between the protoboard and the rocker's sleeve"
+    protoboard_back_limit_y - protoboard_front_limit_y >= protoboard_y,
+    str(
+        "the protoboard doesn't fit between the back pegs and the rocker's sleeve, it needs ",
+        protoboard_y, " and has ", protoboard_back_limit_y - protoboard_front_limit_y
+        )
     );
 assert(
-    norm([ protoboard_size / 2, protoboard_back_y ]) + parts_gap_min
-        <= norm([ battery_peg_x, battery_peg_y_list[ 1 ] ]) - battery_peg_d / 2,
-    "the protoboard runs into the battery holder's back pegs"
+    version_floor_x - version_font_size / 2 >= rocker_boss_x / 2 + parts_gap_min,
+    "there's no room for the version beside the rocker's sleeve"
     );
 assert(
     protoboard_bottom_z + protoboard_t + parts_gap_min <= battery_holder_bottom_z,
@@ -756,7 +776,7 @@ module _CoreWithParts()
     // they don't hide it in the preview
     translate([ 0, protoboard_center_y, protoboard_bottom_z ])
         color( protoboard_color )
-            _CenteredCube([ protoboard_size, protoboard_size, protoboard_t ]);
+            _CenteredCube([ protoboard_x, protoboard_y, protoboard_t ]);
 
     // the holder and its leads' room together are centered across, shifted forward, up on the pegs
     translate([ -battery_holder_x / 2, battery_holder_front_y, battery_holder_bottom_z ])
@@ -976,10 +996,11 @@ module Core()
 
         _StripLeadNotch();
 
-        // the version, in front of the protoboard, reading from above with its top toward the back
-        translate([ 0, version_floor_y, core_floor_h - version_depth ])
-            linear_extrude( version_depth + DIFFERENCE_CLEARANCE )
-                _VersionText();
+        // the version, beside the rocker's sleeve, reading from above front to back
+        translate([ version_floor_x, -controls_y, core_floor_h - version_depth ])
+            rotate([ 0, 0, 90 ])
+                linear_extrude( version_depth + DIFFERENCE_CLEARANCE )
+                    _VersionText();
     }
 }
 
@@ -1062,8 +1083,8 @@ module _ProtoboardStandoffs()
     pin_d = protoboard_hole_d - protoboard_pin_clearance;
     pin_h = protoboard_t + protoboard_pin_above;
 
-    for( x = [ -protoboard_hole_offset, protoboard_hole_offset ],
-        y = [ -protoboard_hole_offset, protoboard_hole_offset ] )
+    for( x = [ -protoboard_hole_x, protoboard_hole_x ],
+        y = [ -protoboard_hole_y, protoboard_hole_y ] )
         translate([ x, protoboard_center_y + y, core_floor_h - DIFFERENCE_CLEARANCE ])
         {
             cylinder(
