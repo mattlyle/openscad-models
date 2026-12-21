@@ -1,5 +1,4 @@
 include <modules/utils.scad>
-include <modules/rounded-cube.scad>
 include <modules/text-label.scad>
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -50,7 +49,9 @@ enclosure_clearance = 0.5;
 
 enclosure_wall_width = 2.4;
 enclosure_plate_z = 2.4;
-enclosure_corner_r = 3.0;
+// the top corners along the back and the front's straight part are rounded, seen from the front, to
+// carry on from the mouth's rounded top corners; the bottom ones stay sharp, where the base meets
+enclosure_top_corner_r = 5.0;
 
 // the back screws to the front through a flange on its left and right sides. the flange runs the
 // full depth of the back, and the screw heads are sunk in from the plate side so they're hidden.
@@ -72,8 +73,19 @@ screw_tip_clearance_z = 1.0;
 shroud_flare_x = 35.0;
 shroud_z = 60.0;
 
-shroud_mouth_corner_r = 40.0;
+// the mouth's top corners are rounded, seen from the front; the bottom ones stay sharp, where the
+// base meets them
+shroud_mouth_top_corner_r = 20.0;
 shroud_wall_width = 2.4;
+
+// the front stands on a base. its footprint on the table is a rectangle as wide as the shroud's
+// mouth, running from the mouth to this far past the back
+base_past_back_z = 50.0;
+
+// the base's back corners are rounded, seen from above; more where they meet the table than at
+// the flat top, so the rounding widens as it goes down
+base_back_corner_r = 20.0;
+base_back_top_corner_r = 5.0;
 
 // preview layout. animated, the exploded view closes up over the first half of $t and comes
 // apart over the second; View > Animate with FPS 10 and Steps 20 takes 2 seconds there and back
@@ -150,12 +162,23 @@ shroud_x = enclosure_x + shroud_flare_x * 2;
 shroud_overhang_angle = atan(
     (
         ( shroud_x / 2 - shroud_wall_width ) * sqrt( 2 )
-        - ( shroud_mouth_corner_r - shroud_wall_width ) * ( sqrt( 2 ) - 1 )
         - fan_opening_r
     )
     / shroud_z
     );
 echo( "shroud_x", shroud_x, "shroud_overhang_angle", shroud_overhang_angle );
+
+// the base's footprint, from the mouth to past the back
+base_z = shroud_z + enclosure_half_z * 2 + base_past_back_z;
+echo( "base_z", base_z );
+
+assert(
+    base_back_top_corner_r <= enclosure_half_z * 2 && base_back_corner_r <= base_z,
+    "the base's back corners are rounded more than the base is long"
+    );
+
+// points along each rounded corner, after the first; a quarter of $fn, like a cylinder's
+corner_steps = ceil( $fn / 4 );
 
 assert(
     fan_opening_r < fan_foot_offset_x * sqrt( 2 ) - foot_cup_r,
@@ -224,15 +247,11 @@ module FanEnclosureFront()
 {
     difference()
     {
-        hull()
+        union()
         {
-            // a thin slab, just for the hull to reach down to
-            linear_extrude( height = DIFFERENCE_CLEARANCE )
-                _RoundedSquare( x = shroud_x, r = shroud_mouth_corner_r );
+            _ShroudOutside();
 
-            // as wide as the back's flanges, so the two meet flush
-            translate([ 0, 0, shroud_z ])
-                _FanEnclosureHalfOutside( x = flange_outside_x * 2 );
+            _Base();
         }
 
         translate([ 0, 0, shroud_z ])
@@ -257,10 +276,11 @@ module FanEnclosureFront()
         {
             translate([ 0, 0, -DIFFERENCE_CLEARANCE ])
                 linear_extrude( height = DIFFERENCE_CLEARANCE )
-                    _RoundedSquare(
-                        x = shroud_x - shroud_wall_width * 2,
-                        r = shroud_mouth_corner_r - shroud_wall_width
-                        );
+                    polygon( _TopRoundedOutline(
+                        x = shroud_x / 2 - shroud_wall_width,
+                        y = shroud_x / 2 - shroud_wall_width,
+                        top_r = shroud_mouth_top_corner_r - shroud_wall_width
+                        ) );
 
             translate([ 0, 0, shroud_z ])
                 cylinder( r = fan_opening_r, h = DIFFERENCE_CLEARANCE );
@@ -385,19 +405,14 @@ module _FanBladePreviewProfile()
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // each enclosure half is a plate with an air opening, a cup for each foot, and side walls up to
 // the fan's middle; centered on x/y with the plate on z = 0. the outside and the cutouts are
-// separate so the front can hull the shroud onto the outside before anything is cut; the back
-// passes a wider x to take in its flanges
+// separate so the outside can be shaped before anything is cut; the back passes a wider x to take
+// in its flanges
 
 module _FanEnclosureHalfOutside( x = enclosure_x )
 {
-    translate([ -x / 2, -enclosure_x / 2, 0 ])
-        RoundedCube(
-            x = x,
-            y = enclosure_x,
-            z = enclosure_half_z,
-            r = enclosure_corner_r,
-            round_top = false,
-            round_bottom = false
+    linear_extrude( height = enclosure_half_z )
+        polygon(
+            _TopRoundedOutline( x = x / 2, y = enclosure_x / 2, top_r = enclosure_top_corner_r )
             );
 }
 
@@ -436,6 +451,137 @@ module _FanEnclosureHalfCutouts()
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// the outside of the shroud and the front's enclosure half, before anything is cut out: the
+// square mouth, tapering to the size of the back (flanges included) at shroud_z, then straight to
+// where it meets the back
+
+module _ShroudOutside()
+{
+    // the mouth, where the taper ends, and where it meets the back: the same outline at each, so
+    // their points match one to one
+    outline_list = [
+        [ _TopRoundedOutline(
+            x = shroud_x / 2,
+            y = shroud_x / 2,
+            top_r = shroud_mouth_top_corner_r
+            ), 0 ],
+        for( z = [ shroud_z, shroud_z + enclosure_half_z ] )
+            [ _TopRoundedOutline(
+                x = flange_outside_x,
+                y = enclosure_x / 2,
+                top_r = enclosure_top_corner_r
+                ), z ]
+        ];
+    count = len( outline_list[ 0 ][ 0 ] );
+
+    polyhedron(
+        points = [
+            for( outline = outline_list )
+                for( point = outline[ 0 ] )
+                    [ point.x, point.y, outline[ 1 ] ]
+            ],
+        faces = concat(
+            [ [ for( i = [ 0 : count - 1 ] ) i ] ],                         // mouth
+            [ [ for( i = [ count - 1 : -1 : 0 ] ) count * 2 + i ] ],    // meets the back
+
+            // the taper, then the straight part: two triangles between each pair of points and
+            // the next
+            [
+                for( level = [ 0 : 1 ] )
+                    for( i = [ 0 : count - 1 ] )
+                        let(
+                            next = ( i + 1 ) % count,
+                            from = count * level,
+                            to = count * ( level + 1 )
+                            )
+                            each [
+                                [ to + i, to + next, from + next ],
+                                [ to + i, from + next, from + i ]
+                                ]
+                ]
+            )
+        );
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// a rectangle x and y out from the middle each way: the top left corner's arc, the top right
+// corner's arc, then the sharp bottom right and bottom left corners. the top is -y, away from the
+// table. every outline has the same number of points, so they can be joined one to one
+
+function _TopRoundedOutline( x, y, top_r ) = concat(
+    [
+        for( i = [ 0 : corner_steps ] )
+            let( angle = 180 + 90 * i / corner_steps )
+                [ -x + top_r + top_r * cos( angle ), -y + top_r + top_r * sin( angle ) ]
+        ],
+    [
+        for( i = [ 0 : corner_steps ] )
+            let( angle = 270 + 90 * i / corner_steps )
+                [ x - top_r + top_r * cos( angle ), -y + top_r + top_r * sin( angle ) ]
+        ],
+    [ [ x, y ], [ -x, y ] ]
+    );
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// the base the front stands on, in the front's print orientation: its footprint on the table
+// (+y, since the front is flipped in the assembly) runs from the mouth to past the back, and its
+// flat top sits under the fan section and the back, as wide as the flanges. from the side it's a
+// trapezoid, sloping up from the mouth to the top, and down again past the back
+
+module _Base()
+{
+    table_y = shroud_x / 2;
+    top_y = enclosure_x / 2;
+
+    // each outline goes front left, front right, around the back right corner from the right side
+    // to the back, then around the back left corner from the back to the left side
+    function Outline( x, from_z, to_z, back_r ) = concat(
+        [ [ -x, from_z ], [ x, from_z ] ],
+        [
+            for( i = [ 0 : corner_steps ] )
+                let( angle = 90 * i / corner_steps )
+                    [ x - back_r + back_r * cos( angle ), to_z - back_r + back_r * sin( angle ) ]
+            ],
+        [
+            for( i = [ 0 : corner_steps ] )
+                let( angle = 90 + 90 * i / corner_steps )
+                    [ -x + back_r + back_r * cos( angle ), to_z - back_r + back_r * sin( angle ) ]
+            ]
+        );
+
+    footprint_list = Outline( shroud_x / 2, 0, base_z, base_back_corner_r );
+    top_list = Outline(
+        flange_outside_x,
+        shroud_z,
+        shroud_z + enclosure_half_z * 2,
+        base_back_top_corner_r
+        );
+    count = len( footprint_list );
+
+    polyhedron(
+        // the footprint's points first, then the flat top's, matched one to one
+        points = concat(
+            [ for( point = footprint_list ) [ point.x, table_y, point.y ] ],
+            [ for( point = top_list ) [ point.x, top_y, point.y ] ]
+            ),
+        faces = concat(
+            [ [ for( i = [ 0 : count - 1 ] ) i ] ],                         // footprint
+            [ [ for( i = [ count - 1 : -1 : 0 ] ) count + i ] ],            // flat top
+
+            // around the sides, two triangles between each pair of points and the next
+            [
+                for( i = [ 0 : count - 1 ] )
+                    let( next = ( i + 1 ) % count )
+                        each [
+                            [ count + i, count + next, next ],
+                            [ count + i, next, i ]
+                            ]
+                ]
+            )
+        );
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // the version the build script passes in, centered on the origin
 
 module _VersionLabel( depth )
@@ -452,13 +598,5 @@ module _VersionLabel( depth )
             );
 }
 
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-// a square with rounded corners, centered on the origin
-
-module _RoundedSquare( x, r )
-{
-    offset( r = r )
-        square( x - r * 2, center = true );
-}
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
