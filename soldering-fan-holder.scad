@@ -76,9 +76,12 @@ screw_tip_clearance_z = 1.0;
 shroud_flare_x = 35.0;
 shroud_z = 60.0;
 
-// the mouth's top corners are rounded, seen from the front; the bottom ones stay sharp, where the
-// base meets them
-shroud_mouth_top_corner_r = 20.0;
+// the mouth's corners are rounded, seen from the front, and so are the footprint's front corners,
+// seen from below: the same amount at the mouth, so the two meet, fading out this far back. the
+// shroud's side and the base's side fan in from those rounded corners to the sharp corner where
+// the taper ends
+shroud_mouth_corner_r = 20.0;
+shroud_corner_blend_z = 30.0;
 shroud_wall_width = 2.4;
 
 // the front stands on a base. its footprint on the table is a rectangle as wide as the shroud's
@@ -165,6 +168,7 @@ shroud_x = enclosure_x + shroud_flare_x * 2;
 shroud_overhang_angle = atan(
     (
         ( shroud_x / 2 - shroud_wall_width ) * sqrt( 2 )
+        - ( shroud_mouth_corner_r - shroud_wall_width ) * ( sqrt( 2 ) - 1 )
         - fan_opening_r
     )
     / shroud_z
@@ -182,6 +186,11 @@ assert(
 
 // points along each rounded corner, after the first; a quarter of $fn, like a cylinder's
 corner_steps = ceil( $fn / 4 );
+
+assert(
+    shroud_corner_blend_z > 0 && shroud_corner_blend_z < shroud_z,
+    "the footprint corners' rounding has to fade out along the shroud's taper"
+    );
 
 assert(
     fan_opening_r < fan_foot_offset_x * sqrt( 2 ) - foot_cup_r,
@@ -253,8 +262,8 @@ module FanEnclosureFront()
         union()
         {
             _ShroudOutside();
-
             _Base();
+            _BottomCorners();
         }
 
         translate([ 0, 0, shroud_z ])
@@ -279,11 +288,11 @@ module FanEnclosureFront()
         {
             translate([ 0, 0, -DIFFERENCE_CLEARANCE ])
                 linear_extrude( height = DIFFERENCE_CLEARANCE )
-                    polygon( _TopRoundedOutline(
-                        x = shroud_x / 2 - shroud_wall_width,
-                        y = shroud_x / 2 - shroud_wall_width,
-                        top_r = shroud_mouth_top_corner_r - shroud_wall_width
-                        ) );
+                    offset( r = shroud_mouth_corner_r - shroud_wall_width )
+                        square(
+                            shroud_x - shroud_mouth_corner_r * 2,
+                            center = true
+                            );
 
             translate([ 0, 0, shroud_z ])
                 cylinder( r = fan_opening_r, h = DIFFERENCE_CLEARANCE );
@@ -460,136 +469,273 @@ module _FanEnclosureHalfCutouts()
         cylinder( r = fan_opening_r, h = enclosure_plate_z + DIFFERENCE_CLEARANCE * 2 );
 }
 
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // the outside of the shroud and the front's enclosure half, before anything is cut out: the
-// square mouth, tapering to the size of the back (flanges included) at shroud_z, then straight to
-// where it meets the back
+// rounded mouth, tapering to the size of the back (flanges included) at shroud_z, then straight
+// to where it meets the back. the top corners' arcs taper to smaller arcs; the bottom corners' arcs
+// fan in to the sharp corner at the end of the taper, where the base meets the shroud
 
 module _ShroudOutside()
 {
-    // the mouth, where the taper ends, and where it meets the back: the same outline at each, so
-    // their points match one to one
-    outline_list = [
-        [ _TopRoundedOutline(
-            x = shroud_x / 2,
-            y = shroud_x / 2,
-            top_r = shroud_mouth_top_corner_r
-            ), 0 ],
-        for( z = [ shroud_z, shroud_z + enclosure_half_z ] )
-            [ _TopRoundedOutline(
-                x = flange_outside_x,
-                y = enclosure_x / 2,
-                top_r = enclosure_top_corner_r
-                ), z ]
+    mouth_x = shroud_x / 2;
+    r = shroud_mouth_corner_r;
+
+    // all four corners rounded: top left, top right, bottom right, bottom left
+    mouth_list = concat(
+        _CornerArc( [ -mouth_x + r, -mouth_x + r ], r, r, 180 ),
+        _CornerArc( [ mouth_x - r, -mouth_x + r ], r, r, 270 ),
+        _CornerArc( [ mouth_x - r, mouth_x - r ], r, r, 0 ),
+        _CornerArc( [ -mouth_x + r, mouth_x - r ], r, r, 90 )
+        );
+    joint_list = _TopRoundedOutline(
+        x = flange_outside_x,
+        y = enclosure_x / 2,
+        top_r = enclosure_top_corner_r
+        );
+    mouth_count = len( mouth_list );
+    joint_count = len( joint_list );
+    arc_count = corner_steps + 1;
+
+    // which point at the end of the taper each mouth point goes to: the top arcs one to one, then
+    // each bottom arc to its sharp corner
+    taper_map_list = [
+        for( i = [ 0 : mouth_count - 1 ] )
+            i < arc_count * 2 ? i : arc_count * 2 + floor( i / arc_count ) - 2
         ];
-    count = len( outline_list[ 0 ][ 0 ] );
 
     polyhedron(
-        points = [
-            for( outline = outline_list )
-                for( point = outline[ 0 ] )
-                    [ point.x, point.y, outline[ 1 ] ]
-            ],
-        faces = concat(
-            [ [ for( i = [ 0 : count - 1 ] ) i ] ],                         // mouth
-            [ [ for( i = [ count - 1 : -1 : 0 ] ) count * 2 + i ] ],    // meets the back
-
-            // the taper, then the straight part: two triangles between each pair of points and
-            // the next
+        points = concat(
+            [ for( point = mouth_list ) [ point.x, point.y, 0 ] ],
             [
-                for( level = [ 0 : 1 ] )
-                    for( i = [ 0 : count - 1 ] )
-                        let(
-                            next = ( i + 1 ) % count,
-                            from = count * level,
-                            to = count * ( level + 1 )
-                            )
-                            each [
-                                [ to + i, to + next, from + next ],
-                                [ to + i, from + next, from + i ]
-                                ]
+                for( z = [ shroud_z, shroud_z + enclosure_half_z ] )
+                    for( point = joint_list )
+                        [ point.x, point.y, z ]
                 ]
+            ),
+        faces = concat(
+            [ [ for( i = [ 0 : mouth_count - 1 ] ) i ] ],    // mouth
+
+            // where it meets the back
+            [ [ for( i = [ joint_count - 1 : -1 : 0 ] ) mouth_count + joint_count + i ] ],
+
+            _SideFaces( 0, mouth_count, taper_map_list ),
+            _SideFaces(
+                mouth_count,
+                mouth_count + joint_count,
+                [ for( i = [ 0 : joint_count - 1 ] ) i ]
+                )
             )
         );
 }
-
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-// a rectangle x and y out from the middle each way: the top left corner's arc, the top right
-// corner's arc, then the sharp bottom right and bottom left corners. the top is -y, away from the
-// table. every outline has the same number of points, so they can be joined one to one
-
-function _TopRoundedOutline( x, y, top_r ) = concat(
-    [
-        for( i = [ 0 : corner_steps ] )
-            let( angle = 180 + 90 * i / corner_steps )
-                [ -x + top_r + top_r * cos( angle ), -y + top_r + top_r * sin( angle ) ]
-        ],
-    [
-        for( i = [ 0 : corner_steps ] )
-            let( angle = 270 + 90 * i / corner_steps )
-                [ x - top_r + top_r * cos( angle ), -y + top_r + top_r * sin( angle ) ]
-        ],
-    [ [ x, y ], [ -x, y ] ]
-    );
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // the base the front stands on, in the front's print orientation: its footprint on the table
 // (+y, since the front is flipped in the assembly) runs from the mouth to past the back, and its
 // flat top sits under the fan section and the back, as wide as the flanges. from the side it's a
-// trapezoid, sloping up from the mouth to the top, and down again past the back
+// trapezoid, sloping up from the mouth to the top, and down again past the back. the footprint's
+// corners are rounded; the flat top's back corners are rounded, and its front corners are sharp,
+// where the shroud's bottom corners fan in to them too
 
 module _Base()
 {
     table_y = shroud_x / 2;
     top_y = enclosure_x / 2;
+    mouth_x = shroud_x / 2;
+    arc_count = corner_steps + 1;
 
-    // each outline goes front left, front right, around the back right corner from the right side
-    // to the back, then around the back left corner from the back to the left side
-    function Outline( x, from_z, to_z, back_r ) = concat(
-        [ [ -x, from_z ], [ x, from_z ] ],
-        [
-            for( i = [ 0 : corner_steps ] )
-                let( angle = 90 * i / corner_steps )
-                    [ x - back_r + back_r * cos( angle ), to_z - back_r + back_r * sin( angle ) ]
-            ],
-        [
-            for( i = [ 0 : corner_steps ] )
-                let( angle = 90 + 90 * i / corner_steps )
-                    [ -x + back_r + back_r * cos( angle ), to_z - back_r + back_r * sin( angle ) ]
-            ]
+    // each outline, as [ x, z ]: the front left corner from the left side to the front, the front
+    // right corner from the front to the right side, then the back right corner and the back left
+    // corner. the footprint's front corners are a quarter ellipse, rounded as much as the mouth
+    // across and shroud_corner_blend_z back
+    footprint_list = concat(
+        _CornerArc(
+            [ -mouth_x + shroud_mouth_corner_r, shroud_corner_blend_z ],
+            shroud_mouth_corner_r,
+            shroud_corner_blend_z,
+            180
+            ),
+        _CornerArc(
+            [ mouth_x - shroud_mouth_corner_r, shroud_corner_blend_z ],
+            shroud_mouth_corner_r,
+            shroud_corner_blend_z,
+            270
+            ),
+        _CornerArc(
+            [ mouth_x - base_back_corner_r, base_z - base_back_corner_r ],
+            base_back_corner_r,
+            base_back_corner_r,
+            0
+            ),
+        _CornerArc(
+            [ -mouth_x + base_back_corner_r, base_z - base_back_corner_r ],
+            base_back_corner_r,
+            base_back_corner_r,
+            90
+            )
         );
+    top_back_z = shroud_z + enclosure_half_z * 2 - enclosure_top_corner_r;
+    top_list = concat(
+        [ [ -flange_outside_x, shroud_z ], [ flange_outside_x, shroud_z ] ],
+        _CornerArc(
+            [ flange_outside_x - enclosure_top_corner_r, top_back_z ],
+            enclosure_top_corner_r,
+            enclosure_top_corner_r,
+            0
+            ),
+        _CornerArc(
+            [ -flange_outside_x + enclosure_top_corner_r, top_back_z ],
+            enclosure_top_corner_r,
+            enclosure_top_corner_r,
+            90
+            )
+        );
+    footprint_count = len( footprint_list );
+    top_count = len( top_list );
 
-    footprint_list = Outline( shroud_x / 2, 0, base_z, base_back_corner_r );
-    top_list = Outline(
-        flange_outside_x,
-        shroud_z,
-        shroud_z + enclosure_half_z * 2,
-        enclosure_top_corner_r
-        );
-    count = len( footprint_list );
+    // which point of the flat top each footprint point goes to: each front arc to its sharp
+    // corner, then the back arcs one to one
+    top_map_list = [
+        for( i = [ 0 : footprint_count - 1 ] )
+            i < arc_count * 2 ? floor( i / arc_count ) : i - arc_count * 2 + 2
+        ];
 
     polyhedron(
-        // the footprint's points first, then the flat top's, matched one to one
         points = concat(
             [ for( point = footprint_list ) [ point.x, table_y, point.y ] ],
             [ for( point = top_list ) [ point.x, top_y, point.y ] ]
             ),
         faces = concat(
-            [ [ for( i = [ 0 : count - 1 ] ) i ] ],                         // footprint
-            [ [ for( i = [ count - 1 : -1 : 0 ] ) count + i ] ],            // flat top
-
-            // around the sides, two triangles between each pair of points and the next
-            [
-                for( i = [ 0 : count - 1 ] )
-                    let( next = ( i + 1 ) % count )
-                        each [
-                            [ count + i, count + next, next ],
-                            [ count + i, next, i ]
-                            ]
-                ]
+            [ [ for( i = [ 0 : footprint_count - 1 ] ) i ] ],                        // footprint
+            [ [ for( i = [ top_count - 1 : -1 : 0 ] ) footprint_count + i ] ],       // flat top
+            _SideFaces( 0, footprint_count, top_map_list )
             )
         );
 }
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// the bottom corners of the mouth, where the shroud's bottom arc and the footprint's front arc
+// meet. on their own the shroud's side and the base's side fan in from those arcs to where the
+// taper ends, and fold into each other along a line; this fills the fold in with a rounded
+// corner: arcs from each point on the mouth's arc around the mouth's bottom edge to the matching
+// point on the footprint's arc, and straight lines from where the taper ends to the first of
+// those arcs, which curves from the shroud's side to the base's side. the shroud's and the base's
+// fans close it off on the inside
+
+module _BottomCorners()
+{
+    mouth_x = shroud_x / 2;
+    r = shroud_mouth_corner_r;
+    n = corner_steps;
+
+    // a cubic bezier with its middle control points this far from the ends, towards the corner,
+    // is a close match for a quarter circle
+    circle_k = 4 * ( sqrt( 2 ) - 1 ) / 3;
+
+    function Bezier( a, b, c, d, t ) =
+        a * pow( 1 - t, 3 ) + b * 3 * t * pow( 1 - t, 2 ) + c * 3 * pow( t, 2 ) * ( 1 - t )
+        + d * pow( t, 3 );
+
+    // the arcs, from the mouth's side and the footprint's side (i = 0) to where the mouth's arc
+    // and the footprint's arc meet (i = n, left out, since that arc is a single point)
+    arc_list = [
+        for( i = [ 0 : n - 1 ] )
+            let(
+                angle = 90 * i / n,
+                x = mouth_x - r + r * cos( angle ),
+                from = [ x, mouth_x - r + r * sin( angle ), 0 ],
+                to = [ x, mouth_x, shroud_corner_blend_z * ( 1 - sin( angle ) ) ],
+                edge = [ x, mouth_x, 0 ]
+                )
+                [
+                    for( j = [ 0 : n ] )
+                        Bezier(
+                            from,
+                            from + ( edge - from ) * circle_k,
+                            to + ( edge - to ) * circle_k,
+                            to,
+                            j / n
+                            )
+                    ]
+        ];
+
+    // the points: where the taper ends, each arc's, then where the arcs end up
+    taper_end = 0;
+    function Arc( i, j ) = 1 + i * ( n + 1 ) + j;
+    arcs_end = Arc( n, 0 );
+
+    corner_faces = concat(
+        // between the arcs
+        [
+            for( i = [ 0 : n - 2 ] )
+                for( j = [ 0 : n - 1 ] )
+                    each [
+                        [ Arc( i, j ), Arc( i, j + 1 ), Arc( i + 1, j + 1 ) ],
+                        [ Arc( i, j ), Arc( i + 1, j + 1 ), Arc( i + 1, j ) ]
+                        ]
+            ],
+        [ for( j = [ 0 : n - 1 ] ) [ Arc( n - 1, j ), Arc( n - 1, j + 1 ), arcs_end ] ],
+
+        // the straight lines from where the taper ends to the first arc
+        [ for( j = [ 0 : n - 1 ] ) [ taper_end, Arc( 0, j + 1 ), Arc( 0, j ) ] ],
+
+        // on the inside, the shroud's fan to the mouth's arc and the base's fan to the
+        // footprint's arc
+        [ for( i = [ 0 : n - 2 ] ) [ taper_end, Arc( i, 0 ), Arc( i + 1, 0 ) ] ],
+        [ [ taper_end, Arc( n - 1, 0 ), arcs_end ] ],
+        [ for( i = [ 0 : n - 2 ] ) [ taper_end, Arc( i + 1, n ), Arc( i, n ) ] ],
+        [ [ taper_end, arcs_end, Arc( n - 1, n ) ] ]
+        );
+
+    for( side = [ 0, 1 ] )
+        mirror([ side, 0, 0 ])
+            polyhedron(
+                points = concat(
+                    [ [ flange_outside_x, enclosure_x / 2, shroud_z ] ],
+                    [ for( arc = arc_list ) each arc ],
+                    [ [ mouth_x - r, mouth_x, 0 ] ]
+                    ),
+                faces = corner_faces
+                );
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// the faces between two outlines of a polyhedron, the lower one's points from `from` on and the
+// upper one's from `to` on: map_list says which upper point each lower point goes to, in order
+// around. two triangles between each pair of lower points and the upper points they go to, or one
+// triangle where they go to the same upper point, so an arc can fan in to a corner
+
+function _SideFaces( from, to, map_list ) =
+    let( count = len( map_list ) )
+        [
+            for( i = [ 0 : count - 1 ] )
+                let( next = ( i + 1 ) % count, a = map_list[ i ], b = map_list[ next ] )
+                    each(
+                        a == b
+                            ? [ [ to + a, from + next, from + i ] ]
+                            : [ [ to + a, to + b, from + next ], [ to + a, from + next, from + i ] ]
+                        )
+            ];
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// a quarter of an ellipse (a circle when r_x and r_y match), as corner_steps + 1 points from
+// from_angle on, anticlockwise
+
+function _CornerArc( center, r_x, r_y, from_angle ) = [
+    for( i = [ 0 : corner_steps ] )
+        let( angle = from_angle + 90 * i / corner_steps )
+            center + [ r_x * cos( angle ), r_y * sin( angle ) ]
+    ];
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// a rectangle x and y out from the middle each way: the top left corner's arc, the top right
+// corner's arc, then the sharp bottom right and bottom left corners. the top is -y, away from the
+// table
+
+function _TopRoundedOutline( x, y, top_r ) = concat(
+    _CornerArc( [ -x + top_r, -y + top_r ], top_r, top_r, 180 ),
+    _CornerArc( [ x - top_r, -y + top_r ], top_r, top_r, 270 ),
+    [ [ x, y ], [ -x, y ] ]
+    );
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // the version the build script passes in, centered on the origin
