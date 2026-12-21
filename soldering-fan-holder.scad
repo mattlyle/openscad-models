@@ -1,5 +1,6 @@
 include <modules/utils.scad>
 include <modules/rounded-cube.scad>
+include <modules/text-label.scad>
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // measurements
@@ -29,6 +30,13 @@ render_mode = "preview";
 
 // the build script passes in the real version when it renders, so leave this as a placeholder
 BUILD_SCRIPT_VERSION = "vXX";
+
+// the version is engraved into the inside of the wall that is at the bottom when the fan stands up
+version_label_font = "Liberation Sans:style=Bold";
+version_label_font_size = 6;
+version_label_depth = 0.6;
+version_label_area_x = 30;
+version_label_area_y = 10;
 
 // radial gap around each foot inside its cup
 foot_cup_clearance = 0.5;
@@ -95,6 +103,9 @@ enclosure_x = fan_with_feet_x + ( enclosure_clearance + enclosure_wall_width ) *
 // each half covers the plate plus half the (squeezed) fan, so the halves meet at the fan's middle
 enclosure_half_z = enclosure_plate_z + ( fan_with_feet_z - foot_squeeze_z ) / 2;
 echo( "enclosure_x", enclosure_x, "enclosure_half_z", enclosure_half_z );
+
+// halfway up the side walls, above the plate
+version_label_z = enclosure_plate_z + ( enclosure_half_z - enclosure_plate_z ) / 2;
 
 shroud_x = enclosure_x + shroud_flare_x * 2;
 
@@ -189,6 +200,15 @@ module FanEnclosureFront()
         translate([ 0, 0, shroud_z ])
             _FanEnclosureHalfCutouts();
 
+        // the front is flipped in the assembly, so its +y wall is the one at the bottom
+        translate([
+            0,
+            enclosure_x / 2 - enclosure_wall_width + version_label_depth,
+            shroud_z + version_label_z
+            ])
+            rotate([ 90, 0, 0 ])
+                _VersionLabel( version_label_depth + DIFFERENCE_CLEARANCE );
+
         // the funnel, from the mouth up to the fan's round opening
         hull()
         {
@@ -214,6 +234,15 @@ module FanEnclosureBack()
     {
         _FanEnclosureHalfOutside();
         _FanEnclosureHalfCutouts();
+
+        // the -y wall is at the bottom in the assembly; turned to read from inside the half
+        translate([
+            0,
+            -enclosure_x / 2 + enclosure_wall_width - version_label_depth,
+            version_label_z
+            ])
+            rotate([ 90, 0, 180 ])
+                _VersionLabel( version_label_depth + DIFFERENCE_CLEARANCE );
     }
 }
 
@@ -347,6 +376,23 @@ module _FanEnclosureHalfCutouts()
 
     translate([ 0, 0, -DIFFERENCE_CLEARANCE ])
         cylinder( r = fan_opening_r, h = enclosure_plate_z + DIFFERENCE_CLEARANCE * 2 );
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// the version the build script passes in, centered on the origin
+
+module _VersionLabel( depth )
+{
+    translate([ -version_label_area_x / 2, -version_label_area_y / 2, 0 ])
+        CenteredTextLabel(
+            BUILD_SCRIPT_VERSION,
+            centered_in_area_x = version_label_area_x,
+            centered_in_area_y = version_label_area_y,
+            depth = depth,
+            font_size = version_label_font_size,
+            font = version_label_font,
+            color = undef
+            );
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
