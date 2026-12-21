@@ -1,5 +1,6 @@
 include <modules/utils.scad>
 include <modules/text-label.scad>
+include <modules/rounded-cube.scad>
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // measurements
@@ -50,7 +51,9 @@ enclosure_clearance = 0.5;
 enclosure_wall_width = 2.4;
 enclosure_plate_z = 2.4;
 // the top corners along the back and the front's straight part are rounded, seen from the front, to
-// carry on from the mouth's rounded top corners; the bottom ones stay sharp, where the base meets
+// carry on from the mouth's rounded top corners; the bottom ones stay sharp, where the base meets.
+// the back's plate edges are rounded the same, and so are the back corners of the base's flat top,
+// so the two meet
 enclosure_top_corner_r = 5.0;
 
 // the back screws to the front through a flange on its left and right sides. the flange runs the
@@ -82,10 +85,10 @@ shroud_wall_width = 2.4;
 // mouth, running from the mouth to this far past the back
 base_past_back_z = 50.0;
 
-// the base's back corners are rounded, seen from above; more where they meet the table than at
-// the flat top, so the rounding widens as it goes down
+// the base's back corners are rounded, seen from above, where they meet the table; at the flat top
+// they're rounded by enclosure_top_corner_r, to meet the back, so the rounding widens as it goes
+// down
 base_back_corner_r = 20.0;
-base_back_top_corner_r = 5.0;
 
 // preview layout. animated, the exploded view closes up over the first half of $t and comes
 // apart over the second; View > Animate with FPS 10 and Steps 20 takes 2 seconds there and back
@@ -173,7 +176,7 @@ base_z = shroud_z + enclosure_half_z * 2 + base_past_back_z;
 echo( "base_z", base_z );
 
 assert(
-    base_back_top_corner_r <= enclosure_half_z * 2 && base_back_corner_r <= base_z,
+    enclosure_top_corner_r <= enclosure_half_z * 2 && base_back_corner_r <= base_z,
     "the base's back corners are rounded more than the base is long"
     );
 
@@ -406,13 +409,20 @@ module _FanBladePreviewProfile()
 // each enclosure half is a plate with an air opening, a cup for each foot, and side walls up to
 // the fan's middle; centered on x/y with the plate on z = 0. the outside and the cutouts are
 // separate so the outside can be shaped before anything is cut; the back passes a wider x to take
-// in its flanges
+// in its flanges. the back isn't flipped over in the assembly like the front is, so its top is
+// +y. rounded along the top and around the plate, to meet the front's straight part and the base;
+// sharp along the bottom, where it sits on the base, and at the end that meets the front
 
 module _FanEnclosureHalfOutside( x = enclosure_x )
 {
-    linear_extrude( height = enclosure_half_z )
-        polygon(
-            _TopRoundedOutline( x = x / 2, y = enclosure_x / 2, top_r = enclosure_top_corner_r )
+    translate([ -x / 2, -enclosure_x / 2, 0 ])
+        RoundedCube(
+            x = x,
+            y = enclosure_x,
+            z = enclosure_half_z,
+            r = enclosure_top_corner_r,
+            round_top = false,
+            round_front = false
             );
 }
 
@@ -554,7 +564,7 @@ module _Base()
         flange_outside_x,
         shroud_z,
         shroud_z + enclosure_half_z * 2,
-        base_back_top_corner_r
+        enclosure_top_corner_r
         );
     count = len( footprint_list );
 
