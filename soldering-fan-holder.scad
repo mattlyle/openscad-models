@@ -31,7 +31,7 @@ render_mode = "preview";
 BUILD_SCRIPT_VERSION = "vXX";
 
 // radial gap around each foot inside its cup
-foot_cup_clearance = 0.3;
+foot_cup_clearance = 0.5;
 foot_cup_wall_width = 1.6;
 
 // how much the feet get squashed in total when the two halves are closed
