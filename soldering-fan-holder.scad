@@ -21,12 +21,16 @@ fan_opening_r = 116.0 / 2;
 
 fan_blade_count = 7;
 
+// the fan's USB cable
+cable_d = 3.4;
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // settings
 
 render_mode = "preview";
 // render_mode = "print-front";
 // render_mode = "print-back";
+// render_mode = "preview-cutaway";
 
 // the build script passes in the real version when it renders, so leave this as a placeholder
 BUILD_SCRIPT_VERSION = "vXX";
@@ -92,6 +96,26 @@ base_past_back_z = 50.0;
 // they're rounded by enclosure_top_corner_r, to meet the back, so the rounding widens as it goes
 // down
 base_back_corner_r = 20.0;
+
+// the cable comes out of the fan beside its right foot (seen from the front), at the back, and
+// goes down through the floor into the base, running in from the right side wall and open at the
+// end that meets the back. it's big enough for the plug to go through. the spare is coiled in a
+// pocket that hollows out the base, leaving walls and a floor over the table. the front prints
+// mouth-down, so the base stands on its side; the pocket follows the base's own slopes, so it
+// prints without supports
+cable_hole_x = 40.0;
+cable_hole_z = 12.0;
+cable_floor_y = 2.4;
+cable_pocket_wall_width = 2.4;
+
+// the cable leaves the pocket through a hole in the floor, in the middle, big enough for the plug
+// to go through, then a slot just big enough for the cable runs from it out the back along the
+// table, so all that shows is the cable. the front prints mouth-down, so the hole's back end
+// narrows to the slot at 45 degrees instead of ending square, with its tip this far from the back
+cable_plug_hole_x = 20.0;
+cable_plug_hole_z = 30.0;
+cable_plug_hole_back_z = 15.0;
+cable_slot_clearance = 0.5;
 
 // preview layout. animated, the exploded view closes up over the first half of $t and comes
 // apart over the second; View > Animate with FPS 10 and Steps 20 takes 2 seconds there and back
@@ -197,6 +221,34 @@ assert(
     "the air opening cuts into the foot cups"
     );
 
+assert(
+    enclosure_x / 2 - enclosure_wall_width - cable_hole_x > version_label_area_x / 2,
+    "the cable hole cuts into the version label"
+    );
+
+// the pocket's walls come in square to the base's sides, so the outlines it's built from come in
+// more than the walls are thick: most of all where the base slopes the most, at the front, which
+// leaves the other walls a bit thicker
+cable_pocket_inset = cable_pocket_wall_width
+    * sqrt( pow( shroud_z, 2 ) + pow( shroud_x / 2 - enclosure_x / 2, 2 ) )
+    / ( shroud_x / 2 - enclosure_x / 2 );
+
+assert(
+    shroud_z >= base_past_back_z && shroud_z >= shroud_x / 2 - flange_outside_x,
+    "the front isn't the base's steepest slope any more, so cable_pocket_inset is too small"
+    );
+
+cable_slot_size = cable_d + cable_slot_clearance * 2;
+
+// the plug hole's tip has to come out under the pocket: where the pocket's back wall meets the
+// floor, the base's back slope has come in by the floor's thickness
+assert(
+    cable_plug_hole_back_z
+        > cable_pocket_inset
+            + cable_floor_y * base_past_back_z / ( shroud_x / 2 - enclosure_x / 2 ),
+    "the cable's plug hole is past the back of the pocket"
+    );
+
 fan_foot_location_list = [
     for( x = [ -fan_foot_offset_x, fan_foot_offset_x ] )
         for( y = [ -fan_foot_offset_x, fan_foot_offset_x ] )
@@ -247,6 +299,20 @@ else if( render_mode == "print-back" )
 {
     FanEnclosureBack();
 }
+else if( render_mode == "preview-cutaway" )
+{
+    // the front standing on the table, with its left half cut away to show inside the base
+    color( front_preview_color )
+        translate([ 0, 0, shroud_x / 2 ])
+            rotate([ -90, 0, 0 ])
+                difference()
+                {
+                    FanEnclosureFront();
+
+                    translate([ -shroud_x, -shroud_x, -DIFFERENCE_CLEARANCE ])
+                        cube([ shroud_x, shroud_x * 2, base_z + DIFFERENCE_CLEARANCE * 2 ]);
+                }
+}
 else
 {
     assert( false, str( "Unknown render mode: ", render_mode ) );
@@ -282,6 +348,10 @@ module FanEnclosureFront()
             ])
             rotate([ 90, 0, 0 ])
                 _VersionLabel( version_label_depth + DIFFERENCE_CLEARANCE );
+
+        _CableHole();
+        _CablePocket();
+        _CableExit();
 
         // the funnel, from the mouth up to the fan's round opening
         hull()
@@ -540,55 +610,10 @@ module _Base()
 {
     table_y = shroud_x / 2;
     top_y = enclosure_x / 2;
-    mouth_x = shroud_x / 2;
     arc_count = corner_steps + 1;
 
-    // each outline, as [ x, z ]: the front left corner from the left side to the front, the front
-    // right corner from the front to the right side, then the back right corner and the back left
-    // corner. the footprint's front corners are a quarter ellipse, rounded as much as the mouth
-    // across and shroud_corner_blend_z back
-    footprint_list = concat(
-        _CornerArc(
-            [ -mouth_x + shroud_mouth_corner_r, shroud_corner_blend_z ],
-            shroud_mouth_corner_r,
-            shroud_corner_blend_z,
-            180
-            ),
-        _CornerArc(
-            [ mouth_x - shroud_mouth_corner_r, shroud_corner_blend_z ],
-            shroud_mouth_corner_r,
-            shroud_corner_blend_z,
-            270
-            ),
-        _CornerArc(
-            [ mouth_x - base_back_corner_r, base_z - base_back_corner_r ],
-            base_back_corner_r,
-            base_back_corner_r,
-            0
-            ),
-        _CornerArc(
-            [ -mouth_x + base_back_corner_r, base_z - base_back_corner_r ],
-            base_back_corner_r,
-            base_back_corner_r,
-            90
-            )
-        );
-    top_back_z = shroud_z + enclosure_half_z * 2 - enclosure_top_corner_r;
-    top_list = concat(
-        [ [ -flange_outside_x, shroud_z ], [ flange_outside_x, shroud_z ] ],
-        _CornerArc(
-            [ flange_outside_x - enclosure_top_corner_r, top_back_z ],
-            enclosure_top_corner_r,
-            enclosure_top_corner_r,
-            0
-            ),
-        _CornerArc(
-            [ -flange_outside_x + enclosure_top_corner_r, top_back_z ],
-            enclosure_top_corner_r,
-            enclosure_top_corner_r,
-            90
-            )
-        );
+    footprint_list = _BaseFootprint();
+    top_list = _BaseTop();
     footprint_count = len( footprint_list );
     top_count = len( top_list );
 
@@ -610,6 +635,106 @@ module _Base()
             _SideFaces( 0, footprint_count, top_map_list )
             )
         );
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// where the cable goes down from the fan into the base, in the front's print orientation (+y is
+// the table)
+
+module _CableHole()
+{
+    wall_inside_x = enclosure_x / 2 - enclosure_wall_width;
+    floor_inside_y = enclosure_x / 2 - enclosure_wall_width;
+    hole_bottom_y = shroud_x / 2 - cable_floor_y;
+    joint_z = shroud_z + enclosure_half_z;
+
+    translate([
+        wall_inside_x - cable_hole_x,
+        floor_inside_y - DIFFERENCE_CLEARANCE,
+        joint_z - cable_hole_z
+        ])
+        cube([
+            cable_hole_x,
+            hole_bottom_y - floor_inside_y + DIFFERENCE_CLEARANCE,
+            cable_hole_z + DIFFERENCE_CLEARANCE
+            ]);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// the pocket for the spare cable, in the front's print orientation (+y is the table): the base,
+// its outlines brought in, cut off above the floor and below a wall under the flat top. the base
+// is the hull of its footprint and its flat top, so this is too
+
+module _CablePocket()
+{
+    table_y = shroud_x / 2;
+    top_y = enclosure_x / 2;
+
+    intersection()
+    {
+        hull()
+        {
+            _OutlineAtY( top_y )
+                offset( delta = -cable_pocket_inset )
+                    polygon( _BaseTop() );
+
+            _OutlineAtY( table_y )
+                offset( delta = -cable_pocket_inset )
+                    polygon( _BaseFootprint() );
+        }
+
+        translate([ -shroud_x / 2, top_y + cable_pocket_wall_width, 0 ])
+            cube([
+                shroud_x,
+                table_y - cable_floor_y - top_y - cable_pocket_wall_width,
+                base_z
+                ]);
+    }
+}
+
+// a thin slab of a 2D outline in [ x, z ], at this y
+module _OutlineAtY( y )
+{
+    translate([ 0, y, 0 ])
+        rotate([ 90, 0, 0 ])
+            linear_extrude( height = DIFFERENCE_CLEARANCE )
+                children();
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// where the cable leaves the pocket, in the front's print orientation (+y is the table): the plug
+// hole through the floor, and the slot from it out the back
+
+module _CableExit()
+{
+    table_y = shroud_x / 2;
+    tip_z = base_z - cable_plug_hole_back_z;
+    narrowing_z = ( cable_plug_hole_x - cable_slot_size ) / 2;
+    square_end_z = tip_z - narrowing_z;
+
+    // the plug hole, as [ x, z ], through the floor
+    translate([ 0, table_y + DIFFERENCE_CLEARANCE, 0 ])
+        rotate([ 90, 0, 0 ])
+            linear_extrude( height = cable_floor_y + DIFFERENCE_CLEARANCE * 2 )
+                polygon([
+                    [ -cable_plug_hole_x / 2, square_end_z - cable_plug_hole_z ],
+                    [ cable_plug_hole_x / 2, square_end_z - cable_plug_hole_z ],
+                    [ cable_plug_hole_x / 2, square_end_z ],
+                    [ cable_slot_size / 2, tip_z ],
+                    [ -cable_slot_size / 2, tip_z ],
+                    [ -cable_plug_hole_x / 2, square_end_z ]
+                    ]);
+
+    translate([
+        -cable_slot_size / 2,
+        table_y - cable_slot_size,
+        tip_z - DIFFERENCE_CLEARANCE
+        ])
+        cube([
+            cable_slot_size,
+            cable_slot_size + DIFFERENCE_CLEARANCE,
+            cable_plug_hole_back_z + DIFFERENCE_CLEARANCE * 2
+            ]);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -697,6 +822,59 @@ module _BottomCorners()
                 faces = corner_faces
                 );
 }
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// the base's footprint on the table and its flat top, as [ x, z ]: each runs the front left corner
+// from the left side to the front, the front right corner from the front to the right side, then
+// the back right corner and the back left corner. the footprint's front corners are a quarter
+// ellipse, rounded as much as the mouth across and shroud_corner_blend_z back
+
+function _BaseFootprint() =
+    let( mouth_x = shroud_x / 2 )
+    concat(
+        _CornerArc(
+            [ -mouth_x + shroud_mouth_corner_r, shroud_corner_blend_z ],
+            shroud_mouth_corner_r,
+            shroud_corner_blend_z,
+            180
+            ),
+        _CornerArc(
+            [ mouth_x - shroud_mouth_corner_r, shroud_corner_blend_z ],
+            shroud_mouth_corner_r,
+            shroud_corner_blend_z,
+            270
+            ),
+        _CornerArc(
+            [ mouth_x - base_back_corner_r, base_z - base_back_corner_r ],
+            base_back_corner_r,
+            base_back_corner_r,
+            0
+            ),
+        _CornerArc(
+            [ -mouth_x + base_back_corner_r, base_z - base_back_corner_r ],
+            base_back_corner_r,
+            base_back_corner_r,
+            90
+            )
+        );
+
+function _BaseTop() =
+    let( top_back_z = shroud_z + enclosure_half_z * 2 - enclosure_top_corner_r )
+    concat(
+        [ [ -flange_outside_x, shroud_z ], [ flange_outside_x, shroud_z ] ],
+        _CornerArc(
+            [ flange_outside_x - enclosure_top_corner_r, top_back_z ],
+            enclosure_top_corner_r,
+            enclosure_top_corner_r,
+            0
+            ),
+        _CornerArc(
+            [ -flange_outside_x + enclosure_top_corner_r, top_back_z ],
+            enclosure_top_corner_r,
+            enclosure_top_corner_r,
+            90
+            )
+        );
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // the faces between two outlines of a polyhedron, the lower one's points from `from` on and the
