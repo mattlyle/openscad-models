@@ -547,16 +547,7 @@ module _FanEnclosureHalfCutouts()
 
 module _ShroudOutside()
 {
-    mouth_x = shroud_x / 2;
-    r = shroud_mouth_corner_r;
-
-    // all four corners rounded: top left, top right, bottom right, bottom left
-    mouth_list = concat(
-        _CornerArc( [ -mouth_x + r, -mouth_x + r ], r, r, 180 ),
-        _CornerArc( [ mouth_x - r, -mouth_x + r ], r, r, 270 ),
-        _CornerArc( [ mouth_x - r, mouth_x - r ], r, r, 0 ),
-        _CornerArc( [ -mouth_x + r, mouth_x - r ], r, r, 90 )
-        );
+    mouth_list = _ShroudMouth();
     joint_list = _TopRoundedOutline(
         x = flange_outside_x,
         y = enclosure_x / 2,
@@ -624,15 +615,32 @@ module _Base()
             i < arc_count * 2 ? floor( i / arc_count ) : i - arc_count * 2 + 2
         ];
 
+    // the front face would lie exactly on the shroud's bottom face, and two faces touching like
+    // that don't merge cleanly (the slicer sees the leftover as non-manifold edges), so it peaks
+    // up into the shroud instead, to a point in its middle where the taper ends
+    front_list = [
+        footprint_count,                // the flat top's front left corner
+        footprint_count + 1,            // and its front right corner
+        arc_count,                      // the footprint's front edge, right
+        arc_count - 1                   // and left
+        ];
+    peak = footprint_count + top_count;
+
     polyhedron(
         points = concat(
             [ for( point = footprint_list ) [ point.x, table_y, point.y ] ],
-            [ for( point = top_list ) [ point.x, top_y, point.y ] ]
+            [ for( point = top_list ) [ point.x, top_y, point.y ] ],
+            [ [ 0, 0, shroud_z ] ]
             ),
         faces = concat(
             [ [ for( i = [ 0 : footprint_count - 1 ] ) i ] ],                        // footprint
             [ [ for( i = [ top_count - 1 : -1 : 0 ] ) footprint_count + i ] ],       // flat top
-            _SideFaces( 0, footprint_count, top_map_list )
+            [
+                for( face = _SideFaces( 0, footprint_count, top_map_list ) )
+                    if( len([ for( i = face ) if( len( search( i, front_list ) ) == 0 ) i ]) > 0 )
+                        face
+                ],
+            [ for( i = [ 0 : 3 ] ) [ front_list[ i ], front_list[ ( i + 1 ) % 4 ], peak ] ]
             )
         );
 }
@@ -712,7 +720,8 @@ module _CableExit()
     narrowing_z = ( cable_plug_hole_x - cable_slot_size ) / 2;
     square_end_z = tip_z - narrowing_z;
 
-    // the plug hole, as [ x, z ], through the floor
+    // the plug hole, as [ x, z ], through the floor. its tip ends just inside the slot, so their
+    // sides don't meet edge to edge
     translate([ 0, table_y + DIFFERENCE_CLEARANCE, 0 ])
         rotate([ 90, 0, 0 ])
             linear_extrude( height = cable_floor_y + DIFFERENCE_CLEARANCE * 2 )
@@ -720,8 +729,8 @@ module _CableExit()
                     [ -cable_plug_hole_x / 2, square_end_z - cable_plug_hole_z ],
                     [ cable_plug_hole_x / 2, square_end_z - cable_plug_hole_z ],
                     [ cable_plug_hole_x / 2, square_end_z ],
-                    [ cable_slot_size / 2, tip_z ],
-                    [ -cable_slot_size / 2, tip_z ],
+                    [ cable_slot_size / 2 - DIFFERENCE_CLEARANCE, tip_z + DIFFERENCE_CLEARANCE ],
+                    [ -cable_slot_size / 2 + DIFFERENCE_CLEARANCE, tip_z + DIFFERENCE_CLEARANCE ],
                     [ -cable_plug_hole_x / 2, square_end_z ]
                     ]);
 
@@ -760,16 +769,20 @@ module _BottomCorners()
         a * pow( 1 - t, 3 ) + b * 3 * t * pow( 1 - t, 2 ) + c * 3 * pow( t, 2 ) * ( 1 - t )
         + d * pow( t, 3 );
 
+    mouth_list = _ShroudMouth();
+    footprint_list = _BaseFootprint();
+    arc_count = n + 1;
+
     // the arcs, from the mouth's side and the footprint's side (i = 0) to where the mouth's arc
-    // and the footprint's arc meet (i = n, left out, since that arc is a single point)
-    arc_list = [
+    // and the footprint's arc meet (i = n, left out, since that arc is a single point). their
+    // ends are the shroud's and the base's own points, so the faces that meet theirs match
+    // exactly; both sides are built here rather than mirrored, for the same reason
+    function ArcList( mouth_arc_list, footprint_arc_list ) = [
         for( i = [ 0 : n - 1 ] )
             let(
-                angle = 90 * i / n,
-                x = mouth_x - r + r * cos( angle ),
-                from = [ x, mouth_x - r + r * sin( angle ), 0 ],
-                to = [ x, mouth_x, shroud_corner_blend_z * ( 1 - sin( angle ) ) ],
-                edge = [ x, mouth_x, 0 ]
+                from = [ mouth_arc_list[ i ].x, mouth_arc_list[ i ].y, 0 ],
+                to = [ footprint_arc_list[ i ].x, mouth_x, footprint_arc_list[ i ].y ],
+                edge = [ from.x, mouth_x, 0 ]
                 )
                 [
                     for( j = [ 0 : n ] )
@@ -782,6 +795,17 @@ module _BottomCorners()
                             )
                     ]
         ];
+
+    // the bottom right and bottom left arcs of the mouth, and the front right and front left
+    // arcs of the footprint, each from the side to where they meet
+    right_arc_list = ArcList(
+        [ for( i = [ 0 : n ] ) mouth_list[ arc_count * 2 + i ] ],
+        [ for( i = [ 0 : n ] ) footprint_list[ arc_count + n - i ] ]
+        );
+    left_arc_list = ArcList(
+        [ for( i = [ 0 : n ] ) mouth_list[ arc_count * 3 + n - i ] ],
+        [ for( i = [ 0 : n ] ) footprint_list[ i ] ]
+        );
 
     // the points: where the taper ends, each arc's, then where the arcs end up
     taper_end = 0;
@@ -811,19 +835,36 @@ module _BottomCorners()
         [ [ taper_end, arcs_end, Arc( n - 1, n ) ] ]
         );
 
-    for( side = [ 0, 1 ] )
-        mirror([ side, 0, 0 ])
-            polyhedron(
-                points = concat(
-                    [ [ flange_outside_x, enclosure_x / 2, shroud_z ] ],
-                    [ for( arc = arc_list ) each arc ],
-                    [ [ mouth_x - r, mouth_x, 0 ] ]
-                    ),
-                faces = corner_faces
-                );
+    module Corner( side_x, arc_list, faces )
+    {
+        polyhedron(
+            points = concat(
+                [ [ side_x * flange_outside_x, enclosure_x / 2, shroud_z ] ],
+                [ for( arc = arc_list ) each arc ],
+                [ [ side_x * ( mouth_x - r ), mouth_x, 0 ] ]
+                ),
+            faces = faces
+            );
+    }
+
+    // the left side is a mirror image, so its faces turn the other way
+    Corner( 1, right_arc_list, corner_faces );
+    Corner( -1, left_arc_list, [ for( face = corner_faces ) [ face[ 2 ], face[ 1 ], face[ 0 ] ] ] );
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// the shroud's mouth, as [ x, y ], all four corners rounded: top left, top right, bottom right,
+// bottom left
+
+function _ShroudMouth() =
+    let( mouth_x = shroud_x / 2, r = shroud_mouth_corner_r )
+    concat(
+        _CornerArc( [ -mouth_x + r, -mouth_x + r ], r, r, 180 ),
+        _CornerArc( [ mouth_x - r, -mouth_x + r ], r, r, 270 ),
+        _CornerArc( [ mouth_x - r, mouth_x - r ], r, r, 0 ),
+        _CornerArc( [ -mouth_x + r, mouth_x - r ], r, r, 90 )
+        );
+
 // the base's footprint on the table and its flat top, as [ x, z ]: each runs the front left corner
 // from the left side to the front, the front right corner from the front to the right side, then
 // the back right corner and the back left corner. the footprint's front corners are a quarter
