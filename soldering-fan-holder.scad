@@ -75,7 +75,8 @@ shroud_z = 60.0;
 shroud_mouth_corner_r = 40.0;
 shroud_wall_width = 2.4;
 
-// preview layout
+// preview layout. animated, the exploded view closes up over the first half of $t and comes
+// apart over the second; View > Animate with FPS 10 and Steps 20 takes 2 seconds there and back
 preview_explode_z = 30;
 preview_spacing_x = 20;
 
@@ -173,10 +174,11 @@ fan_foot_location_list = [
 if( render_mode == "preview" )
 {
     // exploded stack, built up z the way the halves print (back half, fan, front half flipped),
-    // then stood upright with the front facing -y
-    fan_preview_z = enclosure_plate_z + preview_explode_z;
-    front_preview_z =
-        fan_preview_z + fan_with_feet_z + preview_explode_z + enclosure_plate_z + shroud_z;
+    // then stood upright with the front facing -y. closed up, the feet overlap the cups by
+    // foot_squeeze_z, which is how much they get squashed
+    explode_z = preview_explode_z * abs( 1 - $t * 2 );
+    fan_preview_z = enclosure_plate_z + explode_z;
+    front_preview_z = shroud_z + enclosure_half_z * 2 + explode_z * 2;
 
     translate([ 0, 0, shroud_x / 2 ])
         rotate([ 90, 0, 0 ])
