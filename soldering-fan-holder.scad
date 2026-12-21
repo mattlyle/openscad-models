@@ -52,6 +52,22 @@ enclosure_wall_width = 2.4;
 enclosure_plate_z = 2.4;
 enclosure_corner_r = 3.0;
 
+// the back screws to the front through a flange on its left and right sides. the flange runs the
+// full depth of the back, and the screw heads are sunk in from the plate side so they're hidden.
+// sized around an M3 socket head cap screw (ISO 4762: 5.5 across the head, 3.0 tall)
+screw_head_d = 5.5;
+screw_head_clearance = 0.5;
+screw_clearance_d = 3.4;
+
+// how much of the flange is left under each screw head, at the end that meets the front
+flange_z = 4.0;
+
+// the screws thread straight into pilot holes in the front; for heat-set inserts, use the
+// insert's hole size and length instead
+screw_length_z = 16.0;
+screw_pilot_d = 2.5;
+screw_tip_clearance_z = 1.0;
+
 // how far the shroud's mouth reaches past the enclosure on each side, and how far it sticks out
 shroud_flare_x = 35.0;
 shroud_z = 60.0;
@@ -103,6 +119,25 @@ enclosure_x = fan_with_feet_x + ( enclosure_clearance + enclosure_wall_width ) *
 // each half covers the plate plus half the (squeezed) fan, so the halves meet at the fan's middle
 enclosure_half_z = enclosure_plate_z + ( fan_with_feet_z - foot_squeeze_z ) / 2;
 echo( "enclosure_x", enclosure_x, "enclosure_half_z", enclosure_half_z );
+
+// room for the screw head plus a wall on either side of it
+flange_x = screw_head_d + ( screw_head_clearance + enclosure_wall_width ) * 2;
+
+flange_outside_x = enclosure_x / 2 + flange_x;
+echo( "flange_x", flange_x );
+
+assert( flange_z < enclosure_half_z, "flange_z leaves no room for the screw heads" );
+assert( screw_length_z > flange_z, "the screws are too short to reach the front" );
+
+// how far each pilot hole goes into the front, from where the halves meet
+screw_pilot_z = screw_length_z - flange_z + screw_tip_clearance_z;
+
+// in the middle of each flange, the same distance in from the top and bottom as from the side
+screw_location_list = [
+    for( x = [ -1, 1 ] * ( flange_outside_x - flange_x / 2 ) )
+        for( y = [ -1, 1 ] * ( enclosure_x / 2 - flange_x / 2 ) )
+            [ x, y ]
+    ];
 
 // halfway up the side walls, above the plate
 version_label_z = enclosure_plate_z + ( enclosure_half_z - enclosure_plate_z ) / 2;
@@ -164,7 +199,7 @@ if( render_mode == "preview" )
             FanEnclosureFront();
 
     color( back_preview_color )
-        translate([ shroud_x * 1.5 + enclosure_x / 2 + preview_spacing_x * 2, 0, 0 ])
+        translate([ shroud_x * 1.5 + flange_outside_x + preview_spacing_x * 2, 0, 0 ])
             FanEnclosureBack();
 }
 else if( render_mode == "print-front" )
@@ -193,12 +228,18 @@ module FanEnclosureFront()
             linear_extrude( height = DIFFERENCE_CLEARANCE )
                 _RoundedSquare( x = shroud_x, r = shroud_mouth_corner_r );
 
+            // as wide as the back's flanges, so the two meet flush
             translate([ 0, 0, shroud_z ])
-                _FanEnclosureHalfOutside();
+                _FanEnclosureHalfOutside( x = flange_outside_x * 2 );
         }
 
         translate([ 0, 0, shroud_z ])
             _FanEnclosureHalfCutouts();
+
+        // pilot holes for the screws, down from the end that meets the back
+        for( location = screw_location_list )
+            translate([ location.x, location.y, shroud_z + enclosure_half_z - screw_pilot_z ])
+                cylinder( d = screw_pilot_d, h = screw_pilot_z + DIFFERENCE_CLEARANCE );
 
         // the front is flipped in the assembly, so its +y wall is the one at the bottom
         translate([
@@ -226,14 +267,27 @@ module FanEnclosureFront()
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-// the exhaust side; the filter slot will be added here
+// the exhaust side, with the flanges it screws to the front through; the filter slot will be
+// added here
 
 module FanEnclosureBack()
 {
     difference()
     {
-        _FanEnclosureHalfOutside();
+        _FanEnclosureHalfOutside( x = flange_outside_x * 2 );
         _FanEnclosureHalfCutouts();
+
+        // screws go in from the plate side, with the heads sunk in
+        for( location = screw_location_list )
+            translate([ location.x, location.y, -DIFFERENCE_CLEARANCE ])
+            {
+                cylinder( d = screw_clearance_d, h = enclosure_half_z + DIFFERENCE_CLEARANCE * 2 );
+
+                cylinder(
+                    d = screw_head_d + screw_head_clearance * 2,
+                    h = enclosure_half_z - flange_z + DIFFERENCE_CLEARANCE
+                    );
+            }
 
         // the -y wall is at the bottom in the assembly; turned to read from inside the half
         translate([
@@ -329,13 +383,14 @@ module _FanBladePreviewProfile()
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // each enclosure half is a plate with an air opening, a cup for each foot, and side walls up to
 // the fan's middle; centered on x/y with the plate on z = 0. the outside and the cutouts are
-// separate so the front can hull the shroud onto the outside before anything is cut
+// separate so the front can hull the shroud onto the outside before anything is cut; the back
+// passes a wider x to take in its flanges
 
-module _FanEnclosureHalfOutside()
+module _FanEnclosureHalfOutside( x = enclosure_x )
 {
-    translate([ -enclosure_x / 2, -enclosure_x / 2, 0 ])
+    translate([ -x / 2, -enclosure_x / 2, 0 ])
         RoundedCube(
-            x = enclosure_x,
+            x = x,
             y = enclosure_x,
             z = enclosure_half_z,
             r = enclosure_corner_r,
