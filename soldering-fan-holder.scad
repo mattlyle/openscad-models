@@ -726,17 +726,17 @@ module _OutlineAtY( y )
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // where the cable leaves the pocket, in the front's print orientation (+y is the table): the plug
-// hole through the floor, and the slot from it out the back
+// hole through the floor, and the slot from it out the back, rounded over the cable
 
 module _CableExit()
 {
     table_y = shroud_x / 2;
     tip_z = base_z - cable_plug_hole_back_z;
-    narrowing_z = ( cable_plug_hole_x - cable_slot_size ) / 2;
+    narrowing_z = ( cable_plug_hole_x - cable_d ) / 2;
     square_end_z = tip_z - narrowing_z;
 
-    // the plug hole, as [ x, z ], through the floor. its tip ends just inside the slot, so their
-    // sides don't meet edge to edge
+    // the plug hole, as [ x, z ], through the floor. its tip, as wide as the cable, ends just
+    // inside the slot, so their sides don't meet edge to edge
     translate([ 0, table_y + DIFFERENCE_CLEARANCE, 0 ])
         rotate([ 90, 0, 0 ])
             linear_extrude( height = cable_floor_y + DIFFERENCE_CLEARANCE * 2 )
@@ -744,21 +744,21 @@ module _CableExit()
                     [ -cable_plug_hole_x / 2, square_end_z - cable_plug_hole_z ],
                     [ cable_plug_hole_x / 2, square_end_z - cable_plug_hole_z ],
                     [ cable_plug_hole_x / 2, square_end_z ],
-                    [ cable_slot_size / 2 - DIFFERENCE_CLEARANCE, tip_z + DIFFERENCE_CLEARANCE ],
-                    [ -cable_slot_size / 2 + DIFFERENCE_CLEARANCE, tip_z + DIFFERENCE_CLEARANCE ],
+                    [ cable_d / 2, tip_z + DIFFERENCE_CLEARANCE ],
+                    [ -cable_d / 2, tip_z + DIFFERENCE_CLEARANCE ],
                     [ -cable_plug_hole_x / 2, square_end_z ]
                     ]);
 
-    translate([
-        -cable_slot_size / 2,
-        table_y - cable_slot_size,
-        tip_z - DIFFERENCE_CLEARANCE
-        ])
-        cube([
-            cable_slot_size,
-            cable_slot_size + DIFFERENCE_CLEARANCE,
-            cable_plug_hole_back_z + DIFFERENCE_CLEARANCE * 2
-            ]);
+    // the slot, as [ x, y ]: straight up from the table to halfway, then a half circle
+    translate([ 0, 0, tip_z - DIFFERENCE_CLEARANCE ])
+        linear_extrude( height = cable_plug_hole_back_z + DIFFERENCE_CLEARANCE * 2 )
+        {
+            translate([ -cable_slot_size / 2, table_y - cable_slot_size / 2 ])
+                square([ cable_slot_size, cable_slot_size / 2 + DIFFERENCE_CLEARANCE ]);
+
+            translate([ 0, table_y - cable_slot_size / 2 ])
+                circle( d = cable_slot_size );
+        }
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
