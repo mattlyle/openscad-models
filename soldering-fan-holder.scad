@@ -97,13 +97,12 @@ base_past_back_z = 50.0;
 // down
 base_back_corner_r = 20.0;
 
-// the cable comes out of the fan beside its right foot (seen from the front), at the back, and
-// goes down through the floor into the base, running in from the right side wall, the whole way
+// the cable comes out of the fan beside its left foot (seen from the front), at the back, and
+// goes down through the floor into the base, running in from the left side wall, the whole way
 // from the plate to the end that meets the back, around the foot's cup. it's big enough for the
-// plug to go through. the spare is coiled in a
-// pocket that hollows out the base, leaving walls and a floor over the table. the front prints
-// mouth-down, so the base stands on its side; the pocket follows the base's own slopes, so it
-// prints without supports
+// plug to go through. the spare is coiled in a pocket that hollows out the base, leaving walls and
+// a floor over the table. the front prints mouth-down, so the base stands on its side; the pocket
+// follows the base's own slopes, so it prints without supports
 cable_hole_x = 40.0;
 cable_floor_y = 2.4;
 cable_pocket_wall_width = 2.4;
@@ -662,7 +661,7 @@ module _CableHole()
     difference()
     {
         translate([
-            wall_inside_x - cable_hole_x,
+            -wall_inside_x,
             floor_inside_y - enclosure_wall_width,
             plate_top_z
             ])
