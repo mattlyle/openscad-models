@@ -108,9 +108,10 @@ cable_floor_y = 2.4;
 cable_pocket_wall_width = 2.4;
 
 // the cable leaves the pocket through a hole in the floor, in the middle, big enough for the plug
-// to go through, then a slot just big enough for the cable runs from it out the back along the
-// table, so all that shows is the cable. the front prints mouth-down, so the hole's back end
-// narrows to the slot at 45 degrees instead of ending square, with its tip this far from the back
+// to go through, then a slot just big enough for the cable, rounded over it, runs from it out the
+// back along the table, so all that shows is the cable. the front prints mouth-down, so the hole's
+// back end narrows to the cable's width at 45 degrees instead of ending square, with its tip this
+// far from the back
 cable_plug_hole_x = 23.0;
 cable_plug_hole_z = 30.0;
 cable_plug_hole_back_z = 15.0;
@@ -538,7 +539,7 @@ module _FanEnclosureHalfCutouts()
         cylinder( r = fan_opening_r, h = enclosure_plate_z + DIFFERENCE_CLEARANCE * 2 );
 }
 
-////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // the outside of the shroud and the front's enclosure half, before anything is cut out: the
 // rounded mouth, tapering to the size of the back (flanges included) at shroud_z, then straight
 // to where it meets the back. the top corners' arcs taper to smaller arcs; the bottom corners' arcs
@@ -987,6 +988,5 @@ module _VersionLabel( depth )
             color = undef
             );
 }
-
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
