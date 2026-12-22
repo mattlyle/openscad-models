@@ -111,7 +111,7 @@ cable_pocket_wall_width = 2.4;
 // to go through, then a slot just big enough for the cable runs from it out the back along the
 // table, so all that shows is the cable. the front prints mouth-down, so the hole's back end
 // narrows to the slot at 45 degrees instead of ending square, with its tip this far from the back
-cable_plug_hole_x = 20.0;
+cable_plug_hole_x = 23.0;
 cable_plug_hole_z = 30.0;
 cable_plug_hole_back_z = 15.0;
 cable_slot_clearance = 0.5;
