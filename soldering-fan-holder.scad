@@ -98,13 +98,13 @@ base_past_back_z = 50.0;
 base_back_corner_r = 20.0;
 
 // the cable comes out of the fan beside its right foot (seen from the front), at the back, and
-// goes down through the floor into the base, running in from the right side wall and open at the
-// end that meets the back. it's big enough for the plug to go through. the spare is coiled in a
+// goes down through the floor into the base, running in from the right side wall, the whole way
+// from the plate to the end that meets the back, around the foot's cup. it's big enough for the
+// plug to go through. the spare is coiled in a
 // pocket that hollows out the base, leaving walls and a floor over the table. the front prints
 // mouth-down, so the base stands on its side; the pocket follows the base's own slopes, so it
 // prints without supports
 cable_hole_x = 40.0;
-cable_hole_z = 12.0;
 cable_floor_y = 2.4;
 cable_pocket_wall_width = 2.4;
 
@@ -654,18 +654,34 @@ module _CableHole()
     wall_inside_x = enclosure_x / 2 - enclosure_wall_width;
     floor_inside_y = enclosure_x / 2 - enclosure_wall_width;
     hole_bottom_y = shroud_x / 2 - cable_floor_y;
+    plate_top_z = shroud_z + enclosure_plate_z;
     joint_z = shroud_z + enclosure_half_z;
 
-    translate([
-        wall_inside_x - cable_hole_x,
-        floor_inside_y - DIFFERENCE_CLEARANCE,
-        joint_z - cable_hole_z
-        ])
-        cube([
-            cable_hole_x,
-            hole_bottom_y - floor_inside_y + DIFFERENCE_CLEARANCE,
-            cable_hole_z + DIFFERENCE_CLEARANCE
-            ]);
+    // it starts a wall's width back inside the enclosure half, which is open there anyway: started
+    // right at the wall, its edge cut a sliver off the foot cup's ring where that meets the wall
+    difference()
+    {
+        translate([
+            wall_inside_x - cable_hole_x,
+            floor_inside_y - enclosure_wall_width,
+            plate_top_z
+            ])
+            cube([
+                cable_hole_x,
+                hole_bottom_y - floor_inside_y + enclosure_wall_width,
+                joint_z - plate_top_z + DIFFERENCE_CLEARANCE
+                ]);
+
+        // the cup for the fan's foot beside it stays whole; placed the way the enclosure half's
+        // cutouts place it, so the two match exactly
+        translate([ 0, 0, shroud_z ])
+            for( location = fan_foot_location_list )
+                translate([ location.x, location.y, enclosure_plate_z - DIFFERENCE_CLEARANCE ])
+                    cylinder(
+                        r = foot_cup_r + foot_cup_wall_width,
+                        h = fan_foot_z + DIFFERENCE_CLEARANCE
+                        );
+    }
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
