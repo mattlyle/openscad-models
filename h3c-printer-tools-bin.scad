@@ -56,7 +56,7 @@ label_depth = 0.4;
 label_spacing_y = 1.0;
 
 scraper_label_list = [ "Scraper" ];
-scraper_blades_label_list = [ "Extra", "Blades" ];
+scraper_blades_label_list = [ "Blades" ];
 snips_label_list = [ "90° Snips" ];
 ipa_label_list = [ "Isopropyl Alcohol" ];
 
@@ -87,7 +87,7 @@ ipa_footprint = BinHelperCutoutFootprint( ipa_cutout );
 
 label_font_metrics = fontmetrics( size = label_font_size, font = label_font );
 
-// front to back: the roll keepers, the scraper with its blades beside it, the snips, the bottle
+// front to back: the roll keepers, the blades with the scraper beside them, the snips, the bottle
 scraper_row_y = wall_width + roll_keepers_y
     + LabelAreaY( max( len( scraper_label_list ), len( scraper_blades_label_list ) ) );
 snips_row_y = scraper_row_y
@@ -99,11 +99,11 @@ bin_size_vector = [ bin_x, ipa_row_y + ipa_footprint.y + wall_width, bin_z ];
 
 echo( str( "Bin Size: ", bin_size_vector ) );
 
-scraper_location = [ wall_width, scraper_row_y ];
+scraper_location = [ bin_x - wall_width - scraper_footprint.x, scraper_row_y ];
 
-// centered in the space left between the scraper and the side of the bin
+// centered in the space left between the side of the bin and the scraper
 scraper_blades_location = [
-    ( scraper_location.x + scraper_footprint.x + bin_x - scraper_blades_footprint.x ) / 2,
+    CalculateOffsetToCenter( scraper_location.x, scraper_blades_footprint.x ),
     scraper_row_y
     ];
 
