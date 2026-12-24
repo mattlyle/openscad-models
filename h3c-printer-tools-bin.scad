@@ -32,11 +32,14 @@ BUILD_SCRIPT_VERSION = "vXX";
 bin_color = "white";
 label_color = "black";
 
-// the inside of the open bin for the filament roll keepers; it sets the width of the whole bin
-roll_keepers_x = 68.0;
-roll_keepers_y = 68.0;
+// the inside of the open bin for the spool clips; it sets the width of the whole bin
+spool_clips_x = 68.0;
+spool_clips_y = 68.0;
 
 bin_z = 45;
+
+// how tall the walls around the spool clips are, compared to the rest of the bin
+spool_clips_wall_ratio = 3 / 4;
 
 // the scraper, snips and bottle stop here even if the bin gets taller, so they don't sink into it
 tool_cutout_z = 43;
@@ -63,17 +66,31 @@ scraper_blades_label_list = [ "Blades" ];
 snips_label_list = [ "90° Snips" ];
 ipa_label_list = [ "Isopropyl Alcohol" ];
 
+// on the back wall of the spool clips bin, facing the front
+spool_clips_label_list = [ "Spool", "Clips" ];
+spool_clips_label_font_size = 7.0;
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // calculations
 
 $fn = $preview ? 32 : 128;
 
-bin_x = roll_keepers_x + wall_width * 2;
+bin_x = spool_clips_x + wall_width * 2;
 
 // never cut through the floor if the bin gets shorter
 tool_z = min( tool_cutout_z, bin_z - wall_width );
 
-roll_keepers_cutout = BinHelperCube( roll_keepers_x, roll_keepers_y );
+spool_clips_wall_z = bin_z * spool_clips_wall_ratio;
+
+// where the full height section with the tools starts
+tool_section_y = wall_width + spool_clips_y;
+
+// runs just into the front of the tool section, so the two don't share a face
+spool_clips_cutout = BinHelperCube(
+    spool_clips_x,
+    spool_clips_y + DIFFERENCE_CLEARANCE,
+    bin_z - wall_width
+    );
 scraper_cutout = BinHelperCube( scraper_x + clearance * 2, scraper_y + clearance * 2, tool_z );
 scraper_blades_cutout = BinHelperCube(
     scraper_blades_x + clearance * 2,
@@ -90,8 +107,8 @@ ipa_footprint = BinHelperCutoutFootprint( ipa_cutout );
 
 label_font_metrics = fontmetrics( size = label_font_size, font = label_font );
 
-// front to back: the roll keepers, the blades with the scraper beside them, the snips, the bottle
-scraper_row_y = wall_width + roll_keepers_y
+// front to back: the spool clips, the blades with the scraper beside them, the snips, the bottle
+scraper_row_y = tool_section_y
     + LabelAreaY( max( len( scraper_label_list ), len( scraper_blades_label_list ) ) );
 snips_row_y = scraper_row_y
     + max( scraper_footprint.y, scraper_blades_footprint.y )
@@ -101,6 +118,8 @@ ipa_row_y = snips_row_y + snips_footprint.y + LabelAreaY( len( ipa_label_list ) 
 bin_size_vector = [ bin_x, ipa_row_y + ipa_footprint.y + wall_width, bin_z ];
 
 echo( str( "Bin Size: ", bin_size_vector ) );
+
+spool_clips_location = [ wall_width, wall_width ];
 
 scraper_location = [ bin_x - wall_width - scraper_footprint.x, scraper_row_y ];
 
@@ -116,7 +135,7 @@ snips_location = [ CalculateOffsetToCenter( bin_x, snips_footprint.x ), snips_ro
 ipa_location = [ bin_x / 2, ipa_row_y + ipa_footprint.y / 2 ];
 
 cutout_list = [
-    roll_keepers_cutout,
+    spool_clips_cutout,
     scraper_cutout,
     scraper_blades_cutout,
     snips_cutout,
@@ -124,7 +143,7 @@ cutout_list = [
     ];
 
 cutout_location_list = [
-    [ wall_width, wall_width ],
+    spool_clips_location,
     scraper_location,
     scraper_blades_location,
     snips_location,
@@ -179,17 +198,42 @@ module PrinterToolsBin()
 {
     difference()
     {
-        BinHelperBin(
-            bin_size_vector,
-            cutout_list,
-            cutout_location_list,
-            corner_rounding_r = corner_rounding_r,
-            floor_z = wall_width
+        _BinOutside();
+
+        BinHelper(
+            bin_x = bin_size_vector.x,
+            bin_y = bin_size_vector.y,
+            bin_z = bin_size_vector.z,
+            cutout_list = cutout_list,
+            cutout_location_list = cutout_location_list
             );
 
         // remove the inset text
         PrinterToolsBinText( is_cutout = true );
     }
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// the solid outside of the bin: low around the spool clips, full height around the tools
+
+module _BinOutside()
+{
+    // runs the whole length of the bin, so the tool section sits in it with no seam
+    RoundedCube(
+        x = bin_size_vector.x,
+        y = bin_size_vector.y,
+        z = spool_clips_wall_z,
+        r = corner_rounding_r
+        );
+
+    translate([ 0, tool_section_y, 0 ])
+        RoundedCube(
+            x = bin_size_vector.x,
+            y = bin_size_vector.y - tool_section_y,
+            z = bin_size_vector.z,
+            r = corner_rounding_r
+            );
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -210,6 +254,47 @@ module PrinterToolsBinText( is_cutout = false )
     _ToolLabel( snips_label_list, snips_cutout, snips_location, is_cutout );
 
     _ToolLabel( ipa_label_list, ipa_cutout, ipa_location, is_cutout );
+
+    _SpoolClipsLabel( is_cutout );
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// the label in the recess on the back wall of the spool clips bin, centered between the floor and
+// the top of the low walls, so it reads as being for just that bin
+//
+// like the tool labels, the cut version stands proud of the wall and the printed one sits flush
+
+module _SpoolClipsLabel( is_cutout )
+{
+    // the back wall is wherever the spool clips cutout ends
+    wall_y = spool_clips_location.y + BinHelperCutoutFootprint( spool_clips_cutout ).y;
+
+    font_metrics = fontmetrics( size = spool_clips_label_font_size, font = label_font );
+
+    // from the top of the first line to the bottom of the last
+    label_z = font_metrics.nominal.ascent
+        - font_metrics.nominal.descent
+        + font_metrics.interline * ( len( spool_clips_label_list ) - 1 );
+
+    first_baseline_z = ( wall_width + spool_clips_wall_z + label_z ) / 2
+        - font_metrics.nominal.ascent;
+
+    for( i = [ 0 : len( spool_clips_label_list ) - 1 ] )
+        translate([
+            spool_clips_location.x,
+            wall_y + label_depth,
+            first_baseline_z - font_metrics.interline * i
+            ])
+            rotate([ 90, 0, 0 ])
+                CenteredTextLabel(
+                    spool_clips_label_list[ i ],
+                    centered_in_area_x = spool_clips_x,
+                    depth = is_cutout ? label_depth + DIFFERENCE_CLEARANCE : label_depth,
+                    font_size = spool_clips_label_font_size,
+                    font = label_font,
+                    color = undef
+                    );
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
