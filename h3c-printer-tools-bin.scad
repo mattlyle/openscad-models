@@ -52,8 +52,11 @@ label_font = "DejaVu Sans:style=Bold";
 label_font_size = 4.8;
 label_depth = 0.4;
 
-// in front of and behind each row of labels
+// between each label and the cutout it names
 label_spacing_y = 1.0;
+
+// between each label and the section in front of it
+section_spacing_y = 6.0;
 
 scraper_label_list = [ "Scraper" ];
 scraper_blades_label_list = [ "Blades" ];
@@ -167,7 +170,8 @@ function LabelAreaY( line_count ) =
     label_font_metrics.nominal.ascent
         - label_font_metrics.nominal.descent
         + label_font_metrics.interline * ( line_count - 1 )
-        + label_spacing_y * 2;
+        + label_spacing_y
+        + section_spacing_y;
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
