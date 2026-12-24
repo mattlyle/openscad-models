@@ -18,6 +18,10 @@ snips_y = 12.2;
 
 ipa_bottle_r = 32.5 / 2;
 
+// the stick-on rubber feet
+foot_r = 25.0 / 2;
+foot_z = 4.0;
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // settings
 
@@ -31,12 +35,13 @@ BUILD_SCRIPT_VERSION = "vXX";
 
 bin_color = "white";
 label_color = "black";
+foot_color = "dimgray";
 
 // the inside of the open bin for the spool clips; it sets the width of the whole bin
 spool_clips_x = 68.0;
 spool_clips_y = 68.0;
 
-bin_z = 45;
+bin_z = 46;
 
 // how tall the walls around the spool clips are, compared to the rest of the bin
 spool_clips_wall_ratio = 3 / 4;
@@ -45,10 +50,21 @@ spool_clips_wall_ratio = 3 / 4;
 tool_cutout_z = 43;
 
 wall_width = 2.0;
+
+// thicker than the walls, to leave enough above the foot recesses
+floor_z = 3.0;
+
 corner_rounding_r = 1.0;
 
 // gap around each tool
 clearance = 1.0;
+
+// how far the feet sit up into the bottom of the bin; the rest of the foot sticks out
+foot_recess_z = 1.0;
+foot_clearance = 0.5;
+
+// from the edges of the bin to the foot recesses
+foot_margin = 5.0;
 
 // the labels sit on top of the bin, in front of the cutout they name
 label_font = "DejaVu Sans:style=Bold";
@@ -78,7 +94,7 @@ $fn = $preview ? 32 : 128;
 bin_x = spool_clips_x + wall_width * 2;
 
 // never cut through the floor if the bin gets shorter
-tool_z = min( tool_cutout_z, bin_z - wall_width );
+tool_z = min( tool_cutout_z, bin_z - floor_z );
 
 spool_clips_wall_z = bin_z * spool_clips_wall_ratio;
 
@@ -89,7 +105,7 @@ tool_section_y = wall_width + spool_clips_y;
 spool_clips_cutout = BinHelperCube(
     spool_clips_x,
     spool_clips_y + DIFFERENCE_CLEARANCE,
-    bin_z - wall_width
+    bin_z - floor_z
     );
 scraper_cutout = BinHelperCube( scraper_x + clearance * 2, scraper_y + clearance * 2, tool_z );
 scraper_blades_cutout = BinHelperCube(
@@ -150,6 +166,18 @@ cutout_location_list = [
     ipa_location
     ];
 
+foot_recess_r = foot_r + foot_clearance;
+
+// from the edges of the bin to the center of each foot
+foot_offset = foot_margin + foot_recess_r;
+
+// one in each corner
+foot_location_list = [
+    for( x = [ foot_offset, bin_size_vector.x - foot_offset ] )
+        for( y = [ foot_offset, bin_size_vector.y - foot_offset ] )
+            [ x, y ]
+    ];
+
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // models
 
@@ -160,6 +188,9 @@ if( render_mode == "preview" )
 
     color( label_color )
         PrinterToolsBinText();
+
+    color( foot_color )
+        PreviewFeet();
 }
 else if( render_mode == "print-bin" )
 {
@@ -210,7 +241,23 @@ module PrinterToolsBin()
 
         // remove the inset text
         PrinterToolsBinText( is_cutout = true );
+
+        // remove the recesses for the feet
+        for( location = foot_location_list )
+            translate([ location.x, location.y, -DIFFERENCE_CLEARANCE ])
+                cylinder( r = foot_recess_r, h = foot_recess_z + DIFFERENCE_CLEARANCE );
     }
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// the rubber feet, stuck in their recesses
+
+module PreviewFeet()
+{
+    for( location = foot_location_list )
+        translate([ location.x, location.y, foot_recess_z - foot_z ])
+            cylinder( r = foot_r, h = foot_z );
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -277,7 +324,7 @@ module _SpoolClipsLabel( is_cutout )
         - font_metrics.nominal.descent
         + font_metrics.interline * ( len( spool_clips_label_list ) - 1 );
 
-    first_baseline_z = ( wall_width + spool_clips_wall_z + label_z ) / 2
+    first_baseline_z = ( floor_z + spool_clips_wall_z + label_z ) / 2
         - font_metrics.nominal.ascent;
 
     for( i = [ 0 : len( spool_clips_label_list ) - 1 ] )
